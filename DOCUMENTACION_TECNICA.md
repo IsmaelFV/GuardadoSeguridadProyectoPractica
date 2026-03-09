@@ -20,25 +20,28 @@ Al ser **Multiempresa (Multi-tenant)**, una única instalación del backend pued
 
 ## 🛠️ Herramientas a Utilizar y su Propósito Explicado Sencillo
 
-### 1. El Motor del Sistema (Backend & API)
-- **Herramienta:** Laravel 12.x (Framework de PHP)
-- **¿Qué hace en cristiano?:** Es el cerebro de la plataforma. Piénsalo como el gerente del restaurante. Cuando el móvil (el cliente) pide *"dame la lista de tareas"*, Laravel va a la cocina (Base de Datos), la prepara para que nadie más la vea, y se la entrega al cliente. Es el jefe que coordina los permisos, las contraseñas y se asegura de que la empresa A no vea jamás los datos de la empresa B.
-- **Obtención oficial:** [Laravel - The PHP Framework For Web](https://laravel.com)
+### 1. El Motor de Datos y API Automática (Backend BaaS)
+- **Herramienta:** Supabase (PostgreSQL)
+- **¿Qué hace en cristiano?:** Es el nuevo cerebro principal. En lugar de programar a mano cada "endpoint" de la API, Supabase proporciona una base de datos PostgreSQL alojada en la nube que genera automáticamente la API REST (a través de PostgREST) y WebSockets en tiempo real. Flutter le pide directamente los datos a Supabase sin tener que pasar por un servidor intermedio.
+- **Obtención oficial:** [Supabase](https://supabase.com)
 
-### 2. Capa de Seguridad (El Guardia Incorruptible)
-- **Herramienta:** Laravel Sanctum y Hash
-- **¿Qué hace en cristiano?:** Es el portero de discoteca. Cuando pones tu email y contraseña, el sistema no guarda la contraseña *"1234"* tal cual, sino que la pasa por una trituradora (Hash Bcrypt) convirtiéndola en un texto inentendible. A partir de ahí, Sanctum te da una "pulsera VIP" (un Token). Cada vez que tu móvil quiera crear una tarea, tiene que enseñar esa pulsera para demostrar que es tu usuario y que no ha caducado.
-- **Obtención oficial:** [Laravel Sanctum](https://laravel.com/docs/12.x/sanctum)
+### 2. Capa de Seguridad y Autenticación
+- **Herramienta:** Supabase Auth y Row Level Security (RLS)
+- **¿Qué hace en cristiano?:** Es el portero del club. Supabase se encarga de guardar los emails y contraseñas encriptadas, login con Google/Github o mandar emails de confirmación. Al entrar, te da un Token seguro. Además, gracias a las políticas RLS, se lo programamos a la base de datos para que por mucho que un hacker intente descargar datos de otra empresa, la propia base de datos impida físicamente devolver filas que no pertenezcan al 'tenant_id' logueado.
 
 ### 3. La Cara Visible (Frontend Web y Móvil)
 - **Herramienta:** Flutter
 - **¿Qué hace en cristiano?:** Antiguamente, para tener una app de móvil y otra de ordenador tenías que pagar a dos equipos distintos (uno en Java para Android y otro en React para Web). Flutter es como una impresora 3D: le escribes el código una única vez en un idioma llamado Dart, y él automáticamente "imprime" la App de Android, la de iOS y la web, y todas lucen exactamente con el mismo diseño moderno y atractivo.
 - **Obtención oficial:** [Flutter Docs](https://flutter.dev)
 
-### 4. Inteligencia Artificial (El Ayudante Experto)
+### 4. Gestor de Tareas Pesadas (Workers en Segundo Plano)
+- **Herramienta:** Laravel 12.x (PHP Framework)
+- **¿Qué hace en cristiano?:** Ya que Supabase hace todo el trabajo de Base de Datos y login genérico, usamos a Laravel como un "Obrero Fantasma" en segundo plano. Flutter se conecta a Laravel de forma segura únicamente cuando hay cosas muy pesadas que hacer, como generar la Factura en PDF (Dompdf), hablar con OpenAI para estimar tareas sin exponer nuestra tarjeta de crédito de API Key, o escuchar las alertas que llegan de Github (Webhooks) para sincronizarlas luego a Supabase de forma relajada y segura.
+- **Obtención oficial:** [Laravel - The PHP Framework For Web](https://laravel.com)
+
+### 4.5. Inteligencia Artificial (El Ayudante Experto)
 - **Herramienta:** OpenAI Responses API (Modelos GPT) con Structured Outputs.
-- **¿Qué hace en cristiano?:** Es tu asesor conectado al sistema. En vez de que ChatGPT te responda "Hola, claro, aquí tienes tu estimación...", nosotros obligamos técnicamente a la IA a que solo nos devuelva un código estricto de ordenador (Json Schema). De este modo, la IA coge el texto de tu tarea, lo piensa, y le susurra directamente a nuestra base de datos: "15 horas, riesgo alto". Sin charletas.
-- **Obtención oficial:** [Structured model outputs](https://developers.openai.com/docs/guides/structured-outputs)
+- **¿Qué hace en cristiano?:** Es tu asesor conectado al sistema a través de Laravel. En vez de que ChatGPT te responda textualmente, obligamos a la IA a que solo nos devuelva código JSON. La IA lee la tarea y devuelve "15 horas, riesgo alto".
 
 ### 5. Programas Exrternos Conectados (Integraciones)
 Son como los tentáculos de TaskFlowIA que se meten en otras aplicaciones que ya usas a diario:
@@ -78,7 +81,7 @@ Para entender la base de datos, imagínate que son libros de Excel gigantes inte
 
 ## 🔒 Reglas Anti-Bomberos (Las Políticas Críticas)
 
-1. **La barrera de seguridad invisible (`tenant_id`):** Si un programador junior de nuestro equipo hace mal una consulta y pide a la base de datos *"dame todas las tareas"*, el núcleo del framework (Spatie) le pega un bofetón antes de llegar y cambia la frase a *"dame todas las tareas, PERO SOLO las de su identificador de empresa y ni una más"*. Con esto, los errores humanos que provocan fugas de datos se minimizan a casi cero.
+1. **La barrera de seguridad invisible (Row Level Security):** Al usar Supabase, la seguridad no se gestiona en el Backend (Laravel), sino **directamente en PostgreSQL mediante RLS**. Le decimos a la base de datos unas reglas estrictas que dicen `"Una consulta solo devolverá datos si el auth.uid() coincide con el tenant_id válido"`. Si un desarrollador junior se equivoca en la App y pide *"dame todas las tareas"*, la base de datos lo bloquea nativamente y jamás se cruzarán los datos.
 2. **Los Trabajadores Fantasmas (Jobs):** Generar una factura PDF tarda 4 segundos. En vez de dejar la pantalla de la App cargando o bloqueada esos 4 segundos enfadando al usuario, la aplicación lo envía a una lista de la compra lateral llamada "Cola" (Redis). La pantalla le devuelve de inmediato un *"Se está haciendo"*. En segundo plano, en el servidor oscuro, hay trabajadores "fantasmas" vaciando esa cola leyendo la lista de la compra mientras el cliente navega por otra parte.
 3. **Paginación Inteligente a prueba de tontos:** Si hay 3 millones de registros guardados, si la API le manda 3 millones de post-its al móvil a la vez, el servidor estalla o el móvil se congela y se queda sin batería. El servidor siempre trocea artificialmente el resultado en paquetes de "Página 1 de X: Aquí llevas 20 tareas".
 4. **Idempotencia (El rebote de las cosas dobles):** Imagina que Github se vuelve loco porque se les cae Internet, y nos manda el mismo mensaje automático tres veces: *"¡El código está listo!"*. Nosotros firmamos los mensajes de entrada con un número de ticket. Si el ticket `ID:50` llama a la puerta para avisarnos de algo y pasa, el servidor registra su cara. Si 3 horas después llega Github y vuelve a enviarnos el `ID:50`, la puerta ni se abre. Esto evita que se facturen cosas dobles, o que por un fallo técnico enviemos 14 notificaciones vibrantes al teléfono seguidas.
