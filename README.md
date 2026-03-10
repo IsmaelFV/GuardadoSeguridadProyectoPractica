@@ -82,7 +82,7 @@
                              │ HTTPS / API REST
 ┌────────────────────────────▼────────────────────────────┐
 │                        BACKEND                          │
-│  Laravel 12 API REST                                    │
+│  Laravel 12 API REST                                   
 │  ├── Sanctum (SPA cookies / API tokens)                 │
 │  ├── Colas Redis/DB (jobs asíncronos)                   │
 │  ├── Scheduler (reportes periódicos)                    │
