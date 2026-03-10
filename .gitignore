@@ -1,0 +1,21 @@
+# Entorno
+.env
+.env.local
+.env.*.local
+
+# Secretos MCP (tokens de acceso)
+.vscode/mcp.json
+
+# Dependencias
+node_modules/
+
+# Build
+.next/
+dist/
+build/
+
+# Supabase local
+.branches/
+.temp/
+supabase/.branches/
+supabase/.temp/

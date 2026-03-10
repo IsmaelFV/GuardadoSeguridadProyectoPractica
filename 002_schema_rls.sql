@@ -50,9 +50,11 @@
   as $$
     select exists (
       select 1
-      from public.project_members
-      where project_id = p_project_id
-        and user_id = auth.uid()
+      from public.project_members pm
+      join public.projects p on p.id = pm.project_id
+      where pm.project_id = p_project_id
+        and pm.user_id    = auth.uid()
+        and p.tenant_id   = public.get_my_tenant_id()  -- protege cross-tenant
     );
   $$;
 
@@ -198,21 +200,27 @@
   -- ============================================================
   alter table public.project_members enable row level security;
 
-  -- Ver miembros: si eres miembro del proyecto o admin
+  -- Ver miembros: mismo tenant y (miembro del proyecto o admin/jefe)
   create policy "pm_select"
     on public.project_members for select
     using (
-      public.is_project_member(project_id)
-      or public.user_has_role('admin_empresa')
-      or public.user_has_role('jefe_proyecto')
+      tenant_id = public.get_my_tenant_id()
+      and (
+        public.is_project_member(project_id)
+        or public.user_has_role('admin_empresa')
+        or public.user_has_role('jefe_proyecto')
+      )
     );
 
-  -- Gestionar miembros: admin o jefe
+  -- Gestionar miembros: mismo tenant y (admin o jefe)
   create policy "pm_manage"
     on public.project_members for all
     using (
-      public.user_has_role('admin_empresa')
-      or public.user_has_role('jefe_proyecto')
+      tenant_id = public.get_my_tenant_id()
+      and (
+        public.user_has_role('admin_empresa')
+        or public.user_has_role('jefe_proyecto')
+      )
     );
 
 
@@ -271,27 +279,58 @@
       and public.is_project_member(project_id)
     );
 
+  -- Borrar: admin o miembro del proyecto
+  create policy "tasks_delete"
+    on public.tasks for delete
+    using (
+      tenant_id = public.get_my_tenant_id()
+      and (
+        public.user_has_role('admin_empresa')
+        or public.is_project_member(project_id)
+      )
+    );
+
 
   -- ============================================================
   -- 11. TASK_COMMENTS
   -- ============================================================
   alter table public.task_comments enable row level security;
 
+  -- Solo miembros del proyecto al que pertenece la tarea pueden ver comentarios
   create policy "comments_select"
     on public.task_comments for select
-    using (tenant_id = public.get_my_tenant_id());
+    using (
+      tenant_id = public.get_my_tenant_id()
+      and (
+        public.user_has_role('admin_empresa')
+        or public.is_project_member(
+          (select project_id from public.tasks where id = task_id)
+        )
+      )
+    );
 
-  -- Cualquier miembro del tenant puede comentar
+  -- Solo miembros del proyecto al que pertenece la tarea pueden comentar
   create policy "comments_insert"
     on public.task_comments for insert
     with check (
       tenant_id = public.get_my_tenant_id()
       and user_id = auth.uid()
+      and public.is_project_member(
+        (select project_id from public.tasks where id = task_id)
+      )
     );
 
   -- Solo el autor puede editar su comentario
   create policy "comments_update_own"
     on public.task_comments for update
+    using (
+      tenant_id = public.get_my_tenant_id()
+      and user_id = auth.uid()
+    );
+
+  -- Solo el autor puede eliminar su comentario
+  create policy "comments_delete_own"
+    on public.task_comments for delete
     using (
       tenant_id = public.get_my_tenant_id()
       and user_id = auth.uid()
@@ -431,7 +470,15 @@
 
   create policy "repo_events_select"
     on public.repo_events for select
-    using (tenant_id = public.get_my_tenant_id());
+    using (
+      tenant_id = public.get_my_tenant_id()
+      and (
+        public.user_has_role('admin_empresa')
+        or public.is_project_member(
+          (select project_id from public.repos where id = repo_id)
+        )
+      )
+    );
 
   -- Inserts vienen del backend (service_role), no del cliente
 
@@ -466,7 +513,13 @@
 
   create policy "invoice_lines_select"
     on public.invoice_lines for select
-    using (tenant_id = public.get_my_tenant_id());
+    using (
+      tenant_id = public.get_my_tenant_id()
+      and (
+        public.user_has_role('admin_empresa')
+        or public.user_has_role('jefe_proyecto')
+      )
+    );
 
   create policy "invoice_lines_manage"
     on public.invoice_lines for all
@@ -499,7 +552,7 @@
   -- jobs de cola) deben usar la clave service_role de Supabase,
   -- que BYPASEA RLS. Nunca exponer esta clave al cliente.
   --
-  -- Para la API de Laravel:
+  -- Para Edge Functions / service_role:
   --   1. Requests del usuario → usan el JWT de Supabase Auth (anon key)
   --      → las RLS filtran automáticamente por tenant/user
   --   2. Jobs, webhooks, cron → usan service_role key
