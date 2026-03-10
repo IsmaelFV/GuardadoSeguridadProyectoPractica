@@ -9,16 +9,18 @@ bool isTabletWidth(double width) =>
     width >= AppBreakpoints.mobile && width < AppBreakpoints.desktop;
 
 void showFeatureSnackBar(BuildContext context, String message) {
+  final AppColorTokens colors = context.colors;
+
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.panel,
+        backgroundColor: colors.panel,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.card,
-          side: const BorderSide(color: AppColors.stroke),
+          side: BorderSide(color: colors.stroke),
         ),
       ),
     );
@@ -58,23 +60,34 @@ class SurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
     final Color accentColor = tone == null
-        ? AppColors.stroke
-        : toneColor(tone!);
+        ? colors.stroke
+        : toneColor(colors, tone!);
+    final double accentWidth = tone == null ? 1 : 2;
 
     return Container(
-      padding: padding,
+      width: double.infinity,
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.panel,
+        color: backgroundColor ?? colors.panel,
         borderRadius: AppRadius.card,
-        border: Border(
-          top: const BorderSide(color: AppColors.stroke),
-          right: const BorderSide(color: AppColors.stroke),
-          bottom: const BorderSide(color: AppColors.stroke),
-          left: BorderSide(color: accentColor, width: tone == null ? 1 : 2),
+        border: Border.all(color: colors.stroke),
+      ),
+      child: ClipRRect(
+        borderRadius: AppRadius.card,
+        child: Stack(
+          children: <Widget>[
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: accentWidth,
+              child: ColoredBox(color: accentColor),
+            ),
+            Padding(padding: padding, child: child),
+          ],
         ),
       ),
-      child: child,
     );
   }
 }
@@ -87,18 +100,27 @@ class ToneChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = toneColor(tone);
+    final AppColorTokens colors = context.colors;
+    final Color borderColor = toneColor(colors, tone);
+    final Color labelColor = tone == AppTone.slate
+        ? colors.textMuted
+        : borderColor;
+    final Color fillColor = tone == AppTone.slate
+        ? colors.panelElevated
+        : toneSurface(colors, tone);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: toneSurface(tone),
+        color: fillColor,
         borderRadius: AppRadius.pill,
-        border: Border.all(color: color),
+        border: Border.all(color: borderColor),
       ),
       child: Text(
         label.toUpperCase(),
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
+        style: Theme.of(
+          context,
+        ).textTheme.labelMedium?.copyWith(color: labelColor),
       ),
     );
   }
@@ -205,7 +227,8 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = toneColor(metric.tone);
+    final AppColorTokens colors = context.colors;
+    final Color color = toneColor(colors, metric.tone);
 
     return SurfaceCard(
       child: Column(
@@ -284,12 +307,14 @@ class _CollectionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.panelElevated,
+        color: colors.panelElevated,
         borderRadius: AppRadius.card,
-        border: Border.all(color: AppColors.stroke),
+        border: Border.all(color: colors.stroke),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,12 +325,12 @@ class _CollectionTile extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.backgroundSoft,
+                  color: colors.backgroundSoft,
                   borderRadius: AppRadius.card,
-                  border: Border.all(color: AppColors.stroke),
+                  border: Border.all(color: colors.stroke),
                 ),
                 alignment: Alignment.center,
-                child: Icon(item.icon, color: AppColors.textMuted, size: 18),
+                child: Icon(item.icon, color: colors.textMuted, size: 18),
               ),
               const Spacer(),
               ToneChip(label: item.chipLabel, tone: item.tone),
@@ -372,12 +397,13 @@ class _TimelineTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = toneColor(item.tone);
+    final AppColorTokens colors = context.colors;
+    final Color color = toneColor(colors, item.tone);
 
     return Container(
       padding: const EdgeInsets.only(left: AppSpacing.md),
-      decoration: const BoxDecoration(
-        border: Border(left: BorderSide(color: AppColors.stroke)),
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: colors.stroke)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,7 +433,7 @@ class FormPreviewPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return SurfaceCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           const SectionHeader(
             title: 'Formulario y flujo',
@@ -433,12 +459,15 @@ class _FormSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.panelElevated,
+        color: colors.panelElevated,
         borderRadius: AppRadius.card,
-        border: Border.all(color: AppColors.stroke),
+        border: Border.all(color: colors.stroke),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,9 +493,9 @@ class _FormSectionCard extends StatelessWidget {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.panel,
+                      color: colors.panel,
                       borderRadius: AppRadius.card,
-                      border: Border.all(color: AppColors.stroke),
+                      border: Border.all(color: colors.stroke),
                     ),
                     child: Text(
                       field,
@@ -526,6 +555,8 @@ class _BoardLane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SizedBox(
       width: 260,
       child: Column(
@@ -549,9 +580,9 @@ class _BoardLane extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: AppColors.panelElevated,
+                  color: colors.panelElevated,
                   borderRadius: AppRadius.card,
-                  border: Border.all(color: AppColors.stroke),
+                  border: Border.all(color: colors.stroke),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -594,6 +625,8 @@ class DataTablePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
@@ -615,10 +648,10 @@ class DataTablePanel extends StatelessWidget {
                   child: DataTable(
                     headingTextStyle: Theme.of(context).textTheme.labelMedium,
                     dataTextStyle: Theme.of(context).textTheme.bodySmall,
-                    headingRowColor: const WidgetStatePropertyAll<Color>(
-                      AppColors.panelElevated,
+                    headingRowColor: WidgetStatePropertyAll<Color>(
+                      colors.panelElevated,
                     ),
-                    border: TableBorder.all(color: AppColors.stroke),
+                    border: TableBorder.all(color: colors.stroke),
                     columns: columns
                         .map(
                           (String column) =>
@@ -663,13 +696,15 @@ class _CompactRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.panelElevated,
+        color: colors.panelElevated,
         borderRadius: AppRadius.card,
-        border: Border.all(color: AppColors.stroke),
+        border: Border.all(color: colors.stroke),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,6 +750,8 @@ class InsightPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       tone: AppTone.mint,
       child: Column(
@@ -729,7 +766,7 @@ class InsightPanel extends StatelessWidget {
             value,
             style: Theme.of(
               context,
-            ).textTheme.headlineMedium?.copyWith(color: AppColors.accent),
+            ).textTheme.headlineMedium?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(body, style: Theme.of(context).textTheme.bodyMedium),
@@ -747,21 +784,21 @@ class AvatarBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return Container(
       height: 40,
       width: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: onDark ? Colors.transparent : AppColors.panelElevated,
+        color: onDark ? Colors.transparent : colors.panelElevated,
         borderRadius: AppRadius.card,
-        border: Border.all(
-          color: onDark ? AppColors.strokeStrong : AppColors.stroke,
-        ),
+        border: Border.all(color: onDark ? colors.strokeStrong : colors.stroke),
       ),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color: onDark ? AppColors.textOnDark : AppColors.textPrimary,
+          color: colors.textPrimary,
           fontWeight: FontWeight.w700,
         ),
       ),

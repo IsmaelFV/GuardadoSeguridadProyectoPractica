@@ -4,120 +4,156 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_tokens.dart';
 
 class AppTheme {
-  static ThemeData get dark {
+  static ThemeData get light => _buildTheme(
+    colors: const AppColorTokens.light(),
+    brightness: Brightness.light,
+  );
+
+  static ThemeData get dark => _buildTheme(
+    colors: const AppColorTokens.dark(),
+    brightness: Brightness.dark,
+  );
+
+  static ThemeData _buildTheme({
+    required AppColorTokens colors,
+    required Brightness brightness,
+  }) {
     final TextTheme baseText = GoogleFonts.dmSansTextTheme(
-      ThemeData.light().textTheme,
+      ThemeData(brightness: brightness).textTheme,
     );
     final TextStyle monoBase = GoogleFonts.ibmPlexMono(
-      color: AppColors.textPrimary,
+      color: colors.textPrimary,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.4,
     );
+    final ColorScheme colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: colors.accent,
+          brightness: brightness,
+        ).copyWith(
+          primary: colors.accent,
+          onPrimary: colors.textOnAccent,
+          secondary: colors.accent,
+          onSecondary: colors.textOnAccent,
+          surface: colors.panel,
+          onSurface: colors.textPrimary,
+          outline: colors.stroke,
+          error: colors.urgent,
+          onError: colors.textPrimary,
+        );
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.background,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.accent,
-        secondary: AppColors.accent,
-        surface: AppColors.panel,
-        error: AppColors.urgent,
-        onPrimary: AppColors.textPrimary,
-        onSecondary: AppColors.textPrimary,
-        onSurface: AppColors.textPrimary,
+      brightness: brightness,
+      scaffoldBackgroundColor: colors.background,
+      colorScheme: colorScheme,
+      extensions: <ThemeExtension<dynamic>>[colors],
+      iconTheme: IconThemeData(color: colors.textMuted),
+      dividerColor: colors.stroke,
+      dividerTheme: DividerThemeData(color: colors.stroke, thickness: 1),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: colors.accent,
+        selectionColor: colors.accent.withOpacity(0.28),
+        selectionHandleColor: colors.accent,
       ),
       textTheme: baseText.copyWith(
         displayLarge: monoBase.copyWith(fontSize: 34),
         headlineMedium: monoBase.copyWith(fontSize: 28),
         headlineSmall: monoBase.copyWith(fontSize: 22),
         titleLarge: baseText.titleLarge?.copyWith(
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
           fontWeight: FontWeight.w500,
           letterSpacing: -0.3,
         ),
         titleMedium: baseText.titleMedium?.copyWith(
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
           fontWeight: FontWeight.w500,
         ),
         titleSmall: baseText.titleSmall?.copyWith(
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
           fontWeight: FontWeight.w400,
           letterSpacing: 0.6,
         ),
         bodyLarge: baseText.bodyLarge?.copyWith(
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
           height: 1.45,
           fontWeight: FontWeight.w300,
         ),
         bodyMedium: baseText.bodyMedium?.copyWith(
-          color: AppColors.textMuted,
+          color: colors.textMuted,
           height: 1.45,
           fontWeight: FontWeight.w300,
         ),
         bodySmall: baseText.bodySmall?.copyWith(
-          color: AppColors.textSoft,
+          color: colors.textSoft,
           fontWeight: FontWeight.w300,
         ),
         labelLarge: GoogleFonts.dmSans(
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
           fontSize: 12,
           fontWeight: FontWeight.w400,
           letterSpacing: 0.9,
         ),
         labelMedium: GoogleFonts.ibmPlexMono(
-          color: AppColors.textMuted,
+          color: colors.textMuted,
           fontSize: 11,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.8,
         ),
       ),
-      dividerColor: AppColors.stroke,
       cardTheme: CardThemeData(
-        color: AppColors.panel,
+        color: colors.panel,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.card,
-          side: const BorderSide(color: AppColors.stroke),
+          side: BorderSide(color: colors.stroke),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.panel,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.card,
+          side: BorderSide(color: colors.stroke),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.panel,
+        fillColor: colors.panel,
         hintStyle: GoogleFonts.dmSans(
-          color: AppColors.textSoft,
+          color: colors.textSoft,
           fontSize: 14,
           fontWeight: FontWeight.w300,
         ),
         labelStyle: GoogleFonts.dmSans(
-          color: AppColors.textMuted,
+          color: colors.textMuted,
           fontSize: 13,
           fontWeight: FontWeight.w400,
         ),
+        prefixIconColor: colors.textMuted,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.md,
         ),
         border: OutlineInputBorder(
           borderRadius: AppRadius.card,
-          borderSide: const BorderSide(color: AppColors.stroke),
+          borderSide: BorderSide(color: colors.stroke),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: AppRadius.card,
-          borderSide: const BorderSide(color: AppColors.stroke),
+          borderSide: BorderSide(color: colors.stroke),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadius.card,
-          borderSide: const BorderSide(color: AppColors.strokeStrong),
+          borderSide: BorderSide(color: colors.strokeStrong),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           minimumSize: const Size(0, 52),
           elevation: 0,
-          backgroundColor: AppColors.accent,
-          foregroundColor: AppColors.textPrimary,
+          backgroundColor: colors.accent,
+          foregroundColor: colors.textOnAccent,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: AppRadius.card),
           textStyle: GoogleFonts.dmSans(
@@ -130,8 +166,8 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 52),
-          foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.stroke),
+          foregroundColor: colors.textPrimary,
+          side: BorderSide(color: colors.stroke),
           shape: RoundedRectangleBorder(borderRadius: AppRadius.card),
           textStyle: GoogleFonts.dmSans(
             fontSize: 13,
@@ -142,7 +178,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.textPrimary,
+          foregroundColor: colors.textPrimary,
           textStyle: GoogleFonts.dmSans(
             fontSize: 12,
             fontWeight: FontWeight.w500,
@@ -151,38 +187,38 @@ class AppTheme {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.panelElevated,
-        disabledColor: AppColors.panel,
-        selectedColor: AppColors.accentBackground,
-        secondarySelectedColor: AppColors.accentBackground,
+        backgroundColor: colors.panelElevated,
+        disabledColor: colors.panel,
+        selectedColor: colors.accentBackground,
+        secondarySelectedColor: colors.accentBackground,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadius.pill,
-          side: BorderSide(color: AppColors.stroke),
+          side: BorderSide(color: colors.stroke),
         ),
         labelStyle: GoogleFonts.ibmPlexMono(
-          color: AppColors.textMuted,
+          color: colors.textMuted,
           fontSize: 11,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.8,
         ),
-        side: const BorderSide(color: AppColors.stroke),
+        side: BorderSide(color: colors.stroke),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.panel,
+        backgroundColor: colors.panel,
         indicatorColor: Colors.transparent,
         labelTextStyle: WidgetStatePropertyAll<TextStyle>(
           GoogleFonts.dmSans(
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
             fontSize: 11,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.4,
           ),
         ),
       ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.panel,
-        contentTextStyle: TextStyle(color: AppColors.textPrimary),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: colors.panel,
+        contentTextStyle: TextStyle(color: colors.textPrimary),
       ),
     );
   }

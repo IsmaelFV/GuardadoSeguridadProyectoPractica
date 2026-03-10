@@ -4,6 +4,7 @@ import '../../app/data/mock_models.dart';
 import '../../app/data/mock_repository.dart';
 import '../../app/providers/app_providers.dart';
 import '../../app/router/app_routes.dart';
+import '../../app/theme/app_theme_mode.dart';
 import '../../app/theme/app_tokens.dart';
 import '../../app/ui/app_widgets.dart';
 
@@ -14,12 +15,88 @@ class WorkspaceRoutePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (route == AppRoutes.settingsBranding) {
+      return const _BrandingWorkspacePage();
+    }
+
     if (route == AppRoutes.dashboard) {
       return const _DashboardOverviewPage();
     }
 
     final WorkspacePageData data = ref.watch(workspacePageProvider(route));
     return _WorkspaceView(data: data, breadcrumb: _breadcrumbFor(route));
+  }
+}
+
+class _BrandingWorkspacePage extends ConsumerWidget {
+  const _BrandingWorkspacePage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final WorkspacePageData data = ref.watch(
+      workspacePageProvider(AppRoutes.settingsBranding),
+    );
+    final WorkspaceSpecialPanelData? themePanel = data.specialPanels
+        .where(
+          (WorkspaceSpecialPanelData panel) =>
+              panel.type == WorkspaceSpecialPanelType.themeModeControl,
+        )
+        .cast<WorkspaceSpecialPanelData?>()
+        .firstOrNull;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool desktop = constraints.maxWidth >= 1180;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'WORKSPACE / AJUSTES / BRANDING',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (desktop && themePanel != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: _BrandingHeroPanel(data: data)),
+                    const SizedBox(width: AppSpacing.lg),
+                    SizedBox(
+                      width: 360,
+                      child: _ThemeModeControlPanel(
+                        data: themePanel,
+                        emphasizeVisibility: true,
+                      ),
+                    ),
+                  ],
+                )
+              else ...<Widget>[
+                _BrandingHeroPanel(data: data),
+                if (themePanel != null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.lg),
+                  _ThemeModeControlPanel(
+                    data: themePanel,
+                    emphasizeVisibility: true,
+                  ),
+                ],
+              ],
+              if (data.formSections.isNotEmpty) ...<Widget>[
+                const SizedBox(height: AppSpacing.lg),
+                _BrandingSectionGrid(sections: data.formSections),
+              ],
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -227,6 +304,8 @@ class _TaskBannerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +320,7 @@ class _TaskBannerPanel extends StatelessWidget {
             data.taskCount,
             style: Theme.of(
               context,
-            ).textTheme.displayLarge?.copyWith(color: AppColors.accent),
+            ).textTheme.displayLarge?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text('OPEN TASKS', style: Theme.of(context).textTheme.labelMedium),
@@ -264,6 +343,8 @@ class _SprintPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       tone: AppTone.mint,
       child: Column(
@@ -284,16 +365,12 @@ class _SprintPanel extends StatelessWidget {
                     CircularProgressIndicator(
                       value: 1,
                       strokeWidth: 8,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        AppColors.stroke,
-                      ),
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.stroke),
                     ),
                     CircularProgressIndicator(
                       value: data.percent / 100,
                       strokeWidth: 8,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        AppColors.accent,
-                      ),
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
                     ),
                     Text(
                       '${data.percent}%',
@@ -339,6 +416,8 @@ class _TaskListPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,9 +437,9 @@ class _TaskListPanel extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color: AppColors.panelElevated,
+                    color: colors.panelElevated,
                     borderRadius: AppRadius.card,
-                    border: Border.all(color: AppColors.stroke),
+                    border: Border.all(color: colors.stroke),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,6 +499,8 @@ class _ProjectPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,9 +523,9 @@ class _ProjectPanel extends StatelessWidget {
                       height: 44,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: AppColors.panelElevated,
+                        color: colors.panelElevated,
                         borderRadius: AppRadius.card,
-                        border: Border.all(color: AppColors.stroke),
+                        border: Border.all(color: colors.stroke),
                       ),
                       child: Text(
                         project.initials,
@@ -535,6 +616,8 @@ class _UpgradePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       tone: AppTone.mint,
       child: Column(
@@ -546,7 +629,7 @@ class _UpgradePanel extends StatelessWidget {
             data.priceLine,
             style: Theme.of(
               context,
-            ).textTheme.headlineSmall?.copyWith(color: AppColors.accent),
+            ).textTheme.headlineSmall?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(data.description, style: Theme.of(context).textTheme.bodySmall),
@@ -569,6 +652,8 @@ class _MessagesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,7 +686,7 @@ class _MessagesPanel extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    const Divider(color: AppColors.stroke, height: 1),
+                    Divider(color: colors.stroke, height: 1),
                   ],
                 ),
               ),
@@ -624,6 +709,7 @@ class _WorkspaceView extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool desktop = constraints.maxWidth >= 1280;
+        final bool showAside = _shouldShowAside(data);
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -633,7 +719,7 @@ class _WorkspaceView extends StatelessWidget {
             AppSpacing.xl,
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(breadcrumb, style: Theme.of(context).textTheme.labelMedium),
               const SizedBox(height: AppSpacing.md),
@@ -642,18 +728,27 @@ class _WorkspaceView extends StatelessWidget {
                 const SizedBox(height: AppSpacing.lg),
                 _MetricGrid(metrics: data.metrics),
               ],
-              const SizedBox(height: AppSpacing.lg),
-              if (desktop)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: _MainColumn(data: data)),
-                    const SizedBox(width: AppSpacing.lg),
-                    SizedBox(width: 320, child: _AsideColumn(data: data)),
+              if (_shouldShowMainContent(data)) ...<Widget>[
+                const SizedBox(height: AppSpacing.lg),
+                if (desktop && showAside)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(child: _MainColumn(data: data)),
+                      const SizedBox(width: AppSpacing.lg),
+                      SizedBox(width: 320, child: _AsideColumn(data: data)),
+                    ],
+                  )
+                else if (desktop)
+                  _MainColumn(data: data)
+                else ...<Widget>[
+                  _MainColumn(data: data),
+                  if (showAside) ...<Widget>[
+                    const SizedBox(height: AppSpacing.lg),
+                    _AsideColumn(data: data),
                   ],
-                )
-              else ...<Widget>[
-                _MainColumn(data: data),
+                ],
+              ] else if (showAside) ...<Widget>[
                 const SizedBox(height: AppSpacing.lg),
                 _AsideColumn(data: data),
               ],
@@ -709,7 +804,16 @@ class _MainColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        if (data.specialPanels.isNotEmpty) ...<Widget>[
+          ...data.specialPanels.map(
+            (WorkspaceSpecialPanelData panel) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              child: _SpecialPanel(data: panel),
+            ),
+          ),
+        ],
         if (data.formSections.isNotEmpty) ...<Widget>[
           FormPreviewPanel(sections: data.formSections),
           const SizedBox(height: AppSpacing.lg),
@@ -738,6 +842,328 @@ class _MainColumn extends StatelessWidget {
   }
 }
 
+class _SpecialPanel extends StatelessWidget {
+  const _SpecialPanel({required this.data});
+
+  final WorkspaceSpecialPanelData data;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (data.type) {
+      case WorkspaceSpecialPanelType.themeModeControl:
+        return _ThemeModeControlPanel(data: data);
+    }
+  }
+}
+
+class _ThemeModeControlPanel extends ConsumerWidget {
+  const _ThemeModeControlPanel({
+    required this.data,
+    this.emphasizeVisibility = false,
+  });
+
+  final WorkspaceSpecialPanelData data;
+  final bool emphasizeVisibility;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppColorTokens colors = context.colors;
+    final AppThemePreference currentPreference = ref.watch(
+      themePreferenceProvider,
+    );
+
+    return SurfaceCard(
+      tone: AppTone.mint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SectionHeader(
+            title: data.title,
+            subtitle: 'THEME MODE',
+            trailing: ToneChip(
+              label: currentPreference.label,
+              tone: AppTone.mint,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(data.description, style: Theme.of(context).textTheme.bodyMedium),
+          if (emphasizeVisibility) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'CAMBIO GLOBAL DE TEMA',
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: colors.accent),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final bool stacked = constraints.maxWidth < 620;
+              final List<Widget> options = AppThemePreference.values
+                  .map(
+                    (AppThemePreference preference) => _ThemeModeOption(
+                      preference: preference,
+                      selected: preference == currentPreference,
+                      onTap: () => ref
+                          .read(themePreferenceProvider.notifier)
+                          .update(preference),
+                    ),
+                  )
+                  .toList(growable: false);
+
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: options
+                      .map(
+                        (Widget option) => Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: option,
+                        ),
+                      )
+                      .toList(),
+                );
+              }
+
+              return Row(
+                children: options
+                    .asMap()
+                    .entries
+                    .map(
+                      (MapEntry<int, Widget> entry) => Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: entry.key == options.length - 1
+                                ? 0
+                                : AppSpacing.sm,
+                          ),
+                          child: entry.value,
+                        ),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.panelElevated,
+              borderRadius: AppRadius.card,
+              border: Border.all(color: colors.stroke),
+            ),
+            child: Text(
+              'La preferencia se guarda localmente y se aplica de inmediato a todo el workspace, auth y onboarding.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrandingHeroPanel extends StatelessWidget {
+  const _BrandingHeroPanel({required this.data});
+
+  final WorkspacePageData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ToneChip(label: data.eyebrow, tone: AppTone.slate),
+          const SizedBox(height: AppSpacing.lg),
+          Text(data.title, style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: AppSpacing.sm),
+          Text(data.description, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            data.heroLabel.toUpperCase(),
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
+            children: <Widget>[
+              ElevatedButton.icon(
+                onPressed: () => handleAction(context, data.primaryAction),
+                icon: Icon(data.primaryAction.icon, size: 18),
+                label: Text(data.primaryAction.label.toUpperCase()),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => handleAction(context, data.secondaryAction),
+                icon: Icon(data.secondaryAction.icon, size: 18),
+                label: Text(data.secondaryAction.label.toUpperCase()),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrandingSectionGrid extends StatelessWidget {
+  const _BrandingSectionGrid({required this.sections});
+
+  final List<FormSectionData> sections;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final bool singleColumn = constraints.maxWidth < 940;
+          final double itemWidth = singleColumn
+              ? constraints.maxWidth
+              : (constraints.maxWidth - AppSpacing.md) / 2;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const SectionHeader(
+                title: 'Bloques de branding',
+                subtitle: 'CONFIGURATION MAP',
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.md,
+                children: sections
+                    .map(
+                      (FormSectionData section) => SizedBox(
+                        width: itemWidth,
+                        child: _BrandingSectionCard(section: section),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _BrandingSectionCard extends StatelessWidget {
+  const _BrandingSectionCard({required this.section});
+
+  final FormSectionData section;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.panelElevated,
+        borderRadius: AppRadius.card,
+        border: Border.all(color: colors.stroke),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            section.title.toUpperCase(),
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            section.description,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ...section.fields.map(
+            (String field) => Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.md,
+              ),
+              decoration: BoxDecoration(
+                color: colors.panel,
+                borderRadius: AppRadius.card,
+                border: Border.all(color: colors.stroke),
+              ),
+              child: Text(field, style: Theme.of(context).textTheme.bodySmall),
+            ),
+          ),
+          if (section.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                section.note,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeModeOption extends StatelessWidget {
+  const _ThemeModeOption({
+    required this.preference,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppThemePreference preference;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.card,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? colors.accentBackground : colors.panelElevated,
+            borderRadius: AppRadius.card,
+            border: Border.all(color: selected ? colors.accent : colors.stroke),
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 2,
+                height: 24,
+                color: selected ? colors.accent : colors.strokeStrong,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  preference.label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: selected ? colors.textPrimary : colors.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AsideColumn extends StatelessWidget {
   const _AsideColumn({required this.data});
 
@@ -746,14 +1172,16 @@ class _AsideColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        InsightPanel(
-          title: data.insightTitle,
-          value: data.insightValue,
-          body: data.insightBody,
-        ),
+        if (data.showInsightPanel)
+          InsightPanel(
+            title: data.insightTitle,
+            value: data.insightValue,
+            body: data.insightBody,
+          ),
         if (data.timeline.isNotEmpty) ...<Widget>[
-          const SizedBox(height: AppSpacing.lg),
+          if (data.showInsightPanel) const SizedBox(height: AppSpacing.lg),
           TimelinePanel(
             title: data.timelineTitle,
             subtitle: 'EVENT LOG',
@@ -777,4 +1205,16 @@ String _breadcrumbFor(String route) {
   if (route.contains('/settings')) return 'WORKSPACE / AJUSTES';
   if (route.contains('/profile')) return 'WORKSPACE / PERFIL';
   return 'WORKSPACE / DASHBOARD';
+}
+
+bool _shouldShowMainContent(WorkspacePageData data) {
+  return data.specialPanels.isNotEmpty ||
+      data.formSections.isNotEmpty ||
+      data.collections.isNotEmpty ||
+      data.lanes.isNotEmpty ||
+      (data.tableRows.isNotEmpty && data.tableColumns.isNotEmpty);
+}
+
+bool _shouldShowAside(WorkspacePageData data) {
+  return data.showInsightPanel || data.timeline.isNotEmpty;
 }

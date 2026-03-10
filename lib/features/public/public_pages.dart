@@ -16,12 +16,13 @@ class PublicAuthPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
     final double width = MediaQuery.of(context).size.width;
     final bool splitLayout = width >= AppBreakpoints.desktop;
     final _AuthCopy copy = _copyForMode(mode, token);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -55,8 +56,10 @@ class _AuthInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
-      backgroundColor: AppColors.panelElevated,
+      backgroundColor: colors.panelElevated,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -108,6 +111,8 @@ class _InfoMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SizedBox(
       width: 120,
       child: Column(
@@ -117,7 +122,7 @@ class _InfoMetric extends StatelessWidget {
             number,
             style: Theme.of(
               context,
-            ).textTheme.headlineMedium?.copyWith(color: AppColors.accent),
+            ).textTheme.headlineMedium?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(label, style: Theme.of(context).textTheme.labelMedium),

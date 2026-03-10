@@ -150,6 +150,20 @@ class FormSectionData {
   final String note;
 }
 
+enum WorkspaceSpecialPanelType { themeModeControl }
+
+class WorkspaceSpecialPanelData {
+  const WorkspaceSpecialPanelData({
+    required this.type,
+    required this.title,
+    required this.description,
+  });
+
+  final WorkspaceSpecialPanelType type;
+  final String title;
+  final String description;
+}
+
 class WorkspacePageData {
   const WorkspacePageData({
     required this.eyebrow,
@@ -165,6 +179,8 @@ class WorkspacePageData {
     this.tableRows = const [],
     this.lanes = const [],
     this.formSections = const [],
+    this.specialPanels = const [],
+    this.showInsightPanel = false,
     this.collectionTitle = 'Bloques clave',
     this.timelineTitle = 'Actividad reciente',
     this.tableTitle = 'Estado del modulo',
@@ -187,6 +203,8 @@ class WorkspacePageData {
   final List<TableRowData> tableRows;
   final List<BoardLaneData> lanes;
   final List<FormSectionData> formSections;
+  final List<WorkspaceSpecialPanelData> specialPanels;
+  final bool showInsightPanel;
   final String collectionTitle;
   final String timelineTitle;
   final String tableTitle;

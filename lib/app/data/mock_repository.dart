@@ -356,6 +356,7 @@ WorkspacePageData pageForRoute(String route) {
         insightValue: '11 modulos',
         insightBody:
             'Toda la app mantiene diseno, botones y flujo aunque la logica de negocio aun este mockeada.',
+        showInsightPanel: true,
       );
     case AppRoutes.projects:
       return WorkspacePageData(
@@ -571,6 +572,7 @@ WorkspacePageData pageForRoute(String route) {
         insightValue: '3 bloques',
         insightBody:
             'El usuario puede recorrer todo el alta de proyecto aunque todavia no exista guardado real.',
+        showInsightPanel: true,
       );
     case AppRoutes.tasks:
       return WorkspacePageData(
@@ -1817,6 +1819,14 @@ WorkspacePageData pageForRoute(String route) {
               'Header login',
               'Footer reportes',
             ],
+          ),
+        ],
+        specialPanels: const <WorkspaceSpecialPanelData>[
+          WorkspaceSpecialPanelData(
+            type: WorkspaceSpecialPanelType.themeModeControl,
+            title: 'Modo de interfaz',
+            description:
+                'Controla la apariencia global del workspace en claro, oscuro o siguiendo el sistema.',
           ),
         ],
       );

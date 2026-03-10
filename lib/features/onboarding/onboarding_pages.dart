@@ -14,12 +14,13 @@ class OnboardingStepPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
     final _OnboardingCopy copy = _copyForRoute(route);
     final bool desktop =
         MediaQuery.of(context).size.width >= AppBreakpoints.desktop;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -68,8 +69,10 @@ class _OnboardingRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
-      backgroundColor: AppColors.panelElevated,
+      backgroundColor: colors.panelElevated,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -125,9 +128,8 @@ class _StepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color lineColor = active || done
-        ? AppColors.accent
-        : AppColors.stroke;
+    final AppColorTokens colors = context.colors;
+    final Color lineColor = active || done ? colors.accent : colors.stroke;
 
     return Row(
       children: <Widget>[
@@ -136,7 +138,7 @@ class _StepRow extends StatelessWidget {
         Text(
           '${index + 1}'.padLeft(2, '0'),
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: active ? AppColors.textPrimary : AppColors.textSoft,
+            color: active ? colors.textPrimary : colors.textSoft,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
@@ -144,7 +146,7 @@ class _StepRow extends StatelessWidget {
           child: Text(
             label.toUpperCase(),
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: active ? AppColors.textPrimary : AppColors.textMuted,
+              color: active ? colors.textPrimary : colors.textMuted,
             ),
           ),
         ),
@@ -160,6 +162,8 @@ class _OnboardingBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,9 +183,9 @@ class _OnboardingBody extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: AppColors.panelElevated,
+                  color: colors.panelElevated,
                   borderRadius: AppRadius.card,
-                  border: Border.all(color: AppColors.stroke),
+                  border: Border.all(color: colors.stroke),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

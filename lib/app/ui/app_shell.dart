@@ -21,6 +21,7 @@ class AppWorkspaceShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppColorTokens colors = context.colors;
     final List<NavDestination> destinations = ref.watch(destinationsProvider);
     final List<NavDestination> bottomItems = ref.watch(
       bottomDestinationsProvider,
@@ -30,7 +31,7 @@ class AppWorkspaceShell extends ConsumerWidget {
     final bool desktop = isDesktopWidth(width);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       drawer: desktop
           ? null
           : Drawer(
@@ -97,21 +98,23 @@ class _WorkspacePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.backgroundSoft,
+        color: colors.backgroundSoft,
         borderRadius: AppRadius.shell,
-        border: Border.all(color: AppColors.stroke),
+        border: Border.all(color: colors.stroke),
       ),
       child: Column(
         children: <Widget>[
           _TopBar(location: location, user: user, showMenu: showMenu),
           Expanded(
             child: Container(
-              decoration: const BoxDecoration(
-                color: AppColors.background,
-                border: Border(top: BorderSide(color: AppColors.stroke)),
-                borderRadius: BorderRadius.only(
+              decoration: BoxDecoration(
+                color: colors.background,
+                border: Border(top: BorderSide(color: colors.stroke)),
+                borderRadius: const BorderRadius.only(
                   bottomLeft: Radius.circular(6),
                   bottomRight: Radius.circular(6),
                 ),
@@ -138,6 +141,7 @@ class _TopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppColorTokens colors = context.colors;
     final String dateLabel = DateFormat(
       'EEE dd MMM yyyy',
     ).format(DateTime.now()).toUpperCase();
@@ -155,10 +159,7 @@ class _TopBar extends ConsumerWidget {
             Builder(
               builder: (BuildContext context) => IconButton(
                 onPressed: () => Scaffold.of(context).openDrawer(),
-                icon: const Icon(
-                  Icons.menu_rounded,
-                  color: AppColors.textPrimary,
-                ),
+                icon: Icon(Icons.menu_rounded, color: colors.textPrimary),
               ),
             ),
           if (!showMenu)
@@ -173,11 +174,11 @@ class _TopBar extends ConsumerWidget {
             child: TextField(
               onChanged: (String value) =>
                   ref.read(searchQueryProvider.notifier).state = value,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Search module, project or task',
                 prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: AppColors.textMuted,
+                  color: colors.textMuted,
                   size: 18,
                 ),
               ),
@@ -186,9 +187,9 @@ class _TopBar extends ConsumerWidget {
           const SizedBox(width: AppSpacing.md),
           IconButton(
             onPressed: () => context.go(AppRoutes.notifications),
-            icon: const Icon(
+            icon: Icon(
               Icons.notifications_none_rounded,
-              color: AppColors.textMuted,
+              color: colors.textMuted,
             ),
             tooltip: 'Notificaciones',
           ),
@@ -233,11 +234,13 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.panel,
+        color: colors.sidebar,
         borderRadius: AppRadius.shell,
-        border: Border.all(color: AppColors.stroke),
+        border: Border.all(color: colors.stroke),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -252,7 +255,7 @@ class _Sidebar extends StatelessWidget {
             Text(
               'TASKFLOWIA',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
                 letterSpacing: 1.1,
               ),
             ),
@@ -261,14 +264,14 @@ class _Sidebar extends StatelessWidget {
               user.tenant.toUpperCase(),
               style: Theme.of(
                 context,
-              ).textTheme.titleMedium?.copyWith(color: AppColors.textPrimary),
+              ).textTheme.titleMedium?.copyWith(color: colors.textPrimary),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               user.plan.toUpperCase(),
               style: Theme.of(
                 context,
-              ).textTheme.labelMedium?.copyWith(color: AppColors.textMuted),
+              ).textTheme.labelMedium?.copyWith(color: colors.sidebarMuted),
             ),
             const SizedBox(height: AppSpacing.xl),
             Expanded(
@@ -332,6 +335,8 @@ class _SidebarGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -339,7 +344,7 @@ class _SidebarGroup extends StatelessWidget {
           title,
           style: Theme.of(
             context,
-          ).textTheme.labelMedium?.copyWith(color: AppColors.textMuted),
+          ).textTheme.labelMedium?.copyWith(color: colors.sidebarMuted),
         ),
         const SizedBox(height: AppSpacing.sm),
         ...items.map(
@@ -361,6 +366,8 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
     return InkWell(
       onTap: () => context.go(item.route),
       child: Container(
@@ -371,22 +378,20 @@ class _SidebarItem extends StatelessWidget {
             Container(
               width: 2,
               height: 20,
-              color: selected ? AppColors.accent : Colors.transparent,
+              color: selected ? colors.accent : Colors.transparent,
             ),
             const SizedBox(width: AppSpacing.sm),
             Icon(
               item.icon,
               size: 18,
-              color: selected ? AppColors.textPrimary : AppColors.textMuted,
+              color: selected ? colors.textPrimary : colors.sidebarMuted,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 item.label.toUpperCase(),
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: selected
-                      ? AppColors.textPrimary
-                      : AppColors.textMuted,
+                  color: selected ? colors.textPrimary : colors.sidebarMuted,
                   fontWeight: FontWeight.w400,
                   letterSpacing: 1.0,
                 ),
@@ -407,19 +412,20 @@ class _MobileNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
     final String currentSection = _sectionKey(location);
     final int index = items.indexWhere(
       (NavDestination item) => _sectionKey(item.route) == currentSection,
     );
 
     return NavigationBar(
-      backgroundColor: AppColors.panel,
+      backgroundColor: colors.panel,
       selectedIndex: index < 0 ? 0 : index,
       destinations: items
           .map(
             (NavDestination item) => NavigationDestination(
-              icon: Icon(item.icon, color: AppColors.textMuted),
-              selectedIcon: Icon(item.icon, color: AppColors.textPrimary),
+              icon: Icon(item.icon, color: colors.textMuted),
+              selectedIcon: Icon(item.icon, color: colors.textPrimary),
               label: item.label.toUpperCase(),
             ),
           )
