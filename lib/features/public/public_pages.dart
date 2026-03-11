@@ -132,10 +132,17 @@ class _InfoMetric extends StatelessWidget {
   }
 }
 
-class _AuthForm extends StatelessWidget {
+class _AuthForm extends StatefulWidget {
   const _AuthForm({required this.copy});
 
   final _AuthCopy copy;
+
+  @override
+  State<_AuthForm> createState() => _AuthFormState();
+}
+
+class _AuthFormState extends State<_AuthForm> {
+  bool _obscureText = true;
 
   @override
   Widget build(BuildContext context) {
@@ -144,27 +151,50 @@ class _AuthForm extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            copy.kicker.toUpperCase(),
+            widget.copy.kicker.toUpperCase(),
             style: Theme.of(context).textTheme.labelMedium,
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(copy.title, style: Theme.of(context).textTheme.headlineMedium),
+          Text(
+            widget.copy.title,
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
-          Text(copy.subtitle, style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            widget.copy.subtitle,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
-          ...copy.fields.map(
-            (String label) => Padding(
+          ...widget.copy.fields.map((String label) {
+            final bool isPassword = label.toLowerCase().contains('contraseña');
+            return Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: TextField(
-                obscureText: label.toLowerCase().contains('contrasena'),
-                decoration: InputDecoration(labelText: label),
+                obscureText: isPassword ? _obscureText : false,
+                decoration: InputDecoration(
+                  labelText: label,
+                  suffixIcon: isPassword
+                      ? IconButton(
+                          icon: Icon(
+                            _obscureText
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscureText = !_obscureText;
+                            });
+                          },
+                        )
+                      : null,
+                ),
               ),
-            ),
-          ),
+            );
+          }),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
-            children: copy.chips
+            children: widget.copy.chips
                 .map(
                   (String chip) => ToneChip(label: chip, tone: AppTone.slate),
                 )
@@ -172,30 +202,30 @@ class _AuthForm extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xl),
           ElevatedButton.icon(
-            onPressed: () => context.go(copy.primaryRoute),
-            icon: Icon(copy.primaryIcon, size: 18),
-            label: Text(copy.primaryLabel.toUpperCase()),
+            onPressed: () => context.go(widget.copy.primaryRoute),
+            icon: Icon(widget.copy.primaryIcon, size: 18),
+            label: Text(widget.copy.primaryLabel.toUpperCase()),
           ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
-            onPressed: copy.secondaryRoute == null
+            onPressed: widget.copy.secondaryRoute == null
                 ? () => showFeatureSnackBar(
                     context,
                     'Flujo visible. Integración real pendiente.',
                   )
-                : () => context.go(copy.secondaryRoute!),
-            icon: Icon(copy.secondaryIcon, size: 18),
-            label: Text(copy.secondaryLabel.toUpperCase()),
+                : () => context.go(widget.copy.secondaryRoute!),
+            icon: Icon(widget.copy.secondaryIcon, size: 18),
+            label: Text(widget.copy.secondaryLabel.toUpperCase()),
           ),
           const SizedBox(height: AppSpacing.sm),
           TextButton(
-            onPressed: copy.tertiaryRoute == null
+            onPressed: widget.copy.tertiaryRoute == null
                 ? () => showFeatureSnackBar(
                     context,
                     'La acción existe en la interfaz pero aún no tiene lógica real.',
                   )
-                : () => context.go(copy.tertiaryRoute!),
-            child: Text(copy.tertiaryLabel.toUpperCase()),
+                : () => context.go(widget.copy.tertiaryRoute!),
+            child: Text(widget.copy.tertiaryLabel.toUpperCase()),
           ),
         ],
       ),
@@ -260,7 +290,8 @@ _AuthCopy _copyForMode(AuthMode mode, String? token) {
       return const _AuthCopy(
         kicker: 'Registro',
         title: 'Crear espacio',
-        subtitle: 'Configura la empresa, el usuario administrador y los valores.',
+        subtitle:
+            'Configura la empresa, el usuario administrador y los valores.',
         sideNote: 'La estructura ya existe. Este paso solo la reclama.',
         fields: <String>[
           'Nombre completo',
