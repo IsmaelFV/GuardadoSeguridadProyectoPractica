@@ -82,12 +82,12 @@ class _OnboardingRail extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xl),
           Text(
-            'TENANT SETUP',
+            'CONFIGURACIÓN DEL ESPACIO',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Configuration first. No decoration without information.',
+            'Configuración primero. Nada de decoración sin información.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -105,7 +105,7 @@ class _OnboardingRail extends StatelessWidget {
           ),
           if (!compact) ...<Widget>[
             const Spacer(),
-            Text('FLOW / 01', style: Theme.of(context).textTheme.labelMedium),
+            Text('FLUJO / 01', style: Theme.of(context).textTheme.labelMedium),
           ],
         ],
       ),
@@ -282,25 +282,25 @@ _OnboardingCopy _copyForRoute(String route) {
     case AppRoutes.onboardingCompany:
       return const _OnboardingCopy(
         step: 0,
-        railTitle: 'Company bootstrap',
-        kicker: 'Step 01',
-        title: 'Create company and tenant',
+        railTitle: 'Configuración de empresa',
+        kicker: 'Paso 01',
+        title: 'Crear empresa y espacio',
         subtitle:
-            'Define the tenant identity, admin owner and operating defaults.',
+            'Define la identidad del espacio, administrador y valores por defecto.',
         sections: <_StepSection>[
           _StepSection(
             title: 'Empresa',
-            description: 'Core tenant metadata.',
+            description: 'Metadatos principales del espacio.',
             fields: <String>[
               'Nombre empresa',
               'Subdominio',
-              'Pais',
+              'País',
               'Zona horaria',
             ],
           ),
           _StepSection(
             title: 'Admin inicial',
-            description: 'User that will bootstrap the workspace.',
+            description: 'Usuario que configurará el espacio.',
             fields: <String>['Nombre admin', 'Email', 'Rol base', 'Idioma'],
           ),
         ],
@@ -311,21 +311,21 @@ _OnboardingCopy _copyForRoute(String route) {
     case AppRoutes.onboardingPlan:
       return const _OnboardingCopy(
         step: 1,
-        railTitle: 'Plan selection',
-        kicker: 'Step 02',
-        title: 'Select plan and capabilities',
+        railTitle: 'Selección de plan',
+        kicker: 'Paso 02',
+        title: 'Seleccionar plan y capacidades',
         subtitle:
-            'Expose pricing, feature gates and future subscription logic.',
+            'Expone precios, características y lógica de suscripción futura.',
         sections: <_StepSection>[
           _StepSection(
             title: 'Plan',
-            description: 'Visual tier selection.',
+            description: 'Selección visual de nivel.',
             fields: <String>['Starter', 'Growth', 'Enterprise'],
           ),
           _StepSection(
-            title: 'Capabilities',
-            description: 'Modules visible from day one.',
-            fields: <String>['IA', 'Git', 'Push', 'Facturacion PDF'],
+            title: 'Capacidades',
+            description: 'Módulos visibles desde el primer día.',
+            fields: <String>['IA', 'Git', 'Push', 'Facturación PDF'],
           ),
         ],
         primaryLabel: 'Continuar al equipo',
@@ -336,14 +336,14 @@ _OnboardingCopy _copyForRoute(String route) {
     case AppRoutes.onboardingTeam:
       return const _OnboardingCopy(
         step: 2,
-        railTitle: 'Team invitation',
-        kicker: 'Step 03',
-        title: 'Invite the initial team',
-        subtitle: 'Expose roles, invitations and first workspace defaults.',
+        railTitle: 'Invitación de equipo',
+        kicker: 'Paso 03',
+        title: 'Invitar al equipo inicial',
+        subtitle: 'Expone roles, invitaciones y primeros valores por defecto.',
         sections: <_StepSection>[
           _StepSection(
-            title: 'Invites',
-            description: 'Emails and role presets.',
+            title: 'Invitaciones',
+            description: 'Correos y roles preestablecidos.',
             fields: <String>[
               'Admin empresa',
               'Project lead',
@@ -352,8 +352,8 @@ _OnboardingCopy _copyForRoute(String route) {
             ],
           ),
           _StepSection(
-            title: 'Workspace defaults',
-            description: 'First working context.',
+            title: 'Valores por defecto',
+            description: 'Primer contexto de trabajo.',
             fields: <String>[
               'Proyecto base',
               'Plantilla tareas',
@@ -370,14 +370,14 @@ _OnboardingCopy _copyForRoute(String route) {
     case AppRoutes.onboardingComplete:
       return const _OnboardingCopy(
         step: 3,
-        railTitle: 'Ready state',
-        kicker: 'Step 04',
-        title: 'Tenant ready for dashboard',
-        subtitle: 'Close the setup flow and enter the command center shell.',
+        railTitle: 'Estado listo',
+        kicker: 'Paso 04',
+        title: 'Espacio listo para el panel',
+        subtitle: 'Cierra el flujo de configuración y entra al centro de mando.',
         sections: <_StepSection>[
           _StepSection(
             title: 'Checklist',
-            description: 'What is visible and closed in UI.',
+            description: 'Lo que es visible y está cerrado en la interfaz.',
             fields: <String>[
               'Empresa creada',
               'Plan elegido',
@@ -386,8 +386,8 @@ _OnboardingCopy _copyForRoute(String route) {
             ],
           ),
           _StepSection(
-            title: 'Next wiring',
-            description: 'What connects in the next technical sprint.',
+            title: 'Próxima conexión',
+            description: 'Lo que se conecta en el próximo sprint técnico.',
             fields: <String>[
               'Sanctum',
               'Laravel API',
@@ -404,10 +404,10 @@ _OnboardingCopy _copyForRoute(String route) {
     default:
       return const _OnboardingCopy(
         step: 0,
-        railTitle: 'Setup',
-        kicker: 'Step',
-        title: 'Onboarding',
-        subtitle: 'Tenant setup flow.',
+        railTitle: 'Configuración',
+        kicker: 'Paso',
+        title: 'Configuración inicial',
+        subtitle: 'Flujo de configuración del espacio.',
         sections: <_StepSection>[],
         primaryLabel: 'Ir al dashboard',
         primaryIcon: Icons.space_dashboard_outlined,

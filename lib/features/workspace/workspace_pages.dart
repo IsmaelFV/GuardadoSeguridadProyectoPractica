@@ -323,7 +323,7 @@ class _TaskBannerPanel extends StatelessWidget {
             ).textTheme.displayLarge?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text('OPEN TASKS', style: Theme.of(context).textTheme.labelMedium),
+          Text('TAREAS ABIERTAS', style: Theme.of(context).textTheme.labelMedium),
           const SizedBox(height: AppSpacing.xl),
           ElevatedButton.icon(
             onPressed: () => handleAction(context, data.cta),
@@ -422,7 +422,7 @@ class _TaskListPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Task list', subtitle: 'ACTIVE WORK'),
+          const SectionHeader(title: 'Lista de tareas', subtitle: 'TRABAJO ACTIVO'),
           const SizedBox(height: AppSpacing.lg),
           ...tasks.map(
             (StreetTaskItem task) => Padding(
@@ -505,7 +505,7 @@ class _ProjectPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'My active project', subtitle: 'PROJECTS'),
+          const SectionHeader(title: 'Mi proyecto activo', subtitle: 'PROYECTOS'),
           const SizedBox(height: AppSpacing.lg),
           ...projects.map(
             (ProjectMonogramData project) => Padding(
@@ -575,7 +575,7 @@ class _TeamPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Team members', subtitle: 'PEOPLE'),
+          const SectionHeader(title: 'Miembros del equipo', subtitle: 'PERSONAS'),
           const SizedBox(height: AppSpacing.lg),
           ...team.map(
             (TeamMemberData member) => Padding(
@@ -658,7 +658,7 @@ class _MessagesPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Recent messages', subtitle: 'INBOX'),
+          const SectionHeader(title: 'Mensajes recientes', subtitle: 'BANDEJA DE ENTRADA'),
           const SizedBox(height: AppSpacing.lg),
           ...messages.map(
             (MessagePreviewData message) => Padding(

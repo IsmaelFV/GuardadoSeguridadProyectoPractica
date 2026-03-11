@@ -67,7 +67,7 @@ class _AuthInfo extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const ToneChip(label: 'ACCESS / TASKFLOWIA', tone: AppTone.slate),
+              const ToneChip(label: 'ACCESO / TASKFLOWIA', tone: AppTone.slate),
               const SizedBox(height: AppSpacing.xl),
               Text(
                 'TASKFLOWIA',
@@ -75,7 +75,7 @@ class _AuthInfo extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Multi tenant project control with time tracking, AI and integrations.',
+                'Control de proyectos multi-tenant con seguimiento de tiempo, IA e integraciones.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
@@ -85,9 +85,9 @@ class _AuthInfo extends StatelessWidget {
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.md,
             children: const <Widget>[
-              _InfoMetric(number: '11', label: 'MODULOS'),
+              _InfoMetric(number: '11', label: 'MÓDULOS'),
               _InfoMetric(number: '31', label: 'RUTAS'),
-              _InfoMetric(number: '01', label: 'ACCENT'),
+              _InfoMetric(number: '01', label: 'ACENTO'),
             ],
           ),
           if (!compact) ...<Widget>[
@@ -181,7 +181,7 @@ class _AuthForm extends StatelessWidget {
             onPressed: copy.secondaryRoute == null
                 ? () => showFeatureSnackBar(
                     context,
-                    'Flujo visible. Integracion real pendiente.',
+                    'Flujo visible. Integración real pendiente.',
                   )
                 : () => context.go(copy.secondaryRoute!),
             icon: Icon(copy.secondaryIcon, size: 18),
@@ -192,7 +192,7 @@ class _AuthForm extends StatelessWidget {
             onPressed: copy.tertiaryRoute == null
                 ? () => showFeatureSnackBar(
                     context,
-                    'La accion existe en UI pero aun no tiene logica real.',
+                    'La acción existe en la interfaz pero aún no tiene lógica real.',
                   )
                 : () => context.go(copy.tertiaryRoute!),
             child: Text(copy.tertiaryLabel.toUpperCase()),
@@ -241,12 +241,12 @@ _AuthCopy _copyForMode(AuthMode mode, String? token) {
   switch (mode) {
     case AuthMode.login:
       return const _AuthCopy(
-        kicker: 'Login',
-        title: 'Access workspace',
-        subtitle: 'Enter the tenant and continue through the onboarding flow.',
-        sideNote: 'No marketing noise. Just access, role and routing.',
-        fields: <String>['Email profesional', 'Contrasena'],
-        chips: <String>['SPA', 'SANCTUM', 'TENANT'],
+        kicker: 'Iniciar sesión',
+        title: 'Acceder al espacio',
+        subtitle: 'Ingresa al espacio y continúa con la configuración inicial.',
+        sideNote: 'Sin ruido de marketing. Solo acceso, roles y enrutamiento.',
+        fields: <String>['Email profesional', 'Contraseña'],
+        chips: <String>['SPA', 'SANCTUM', 'ESPACIO'],
         primaryLabel: 'Entrar al onboarding',
         primaryRoute: AppRoutes.onboardingCompany,
         primaryIcon: Icons.login_rounded,
@@ -258,17 +258,17 @@ _AuthCopy _copyForMode(AuthMode mode, String? token) {
       );
     case AuthMode.register:
       return const _AuthCopy(
-        kicker: 'Register',
-        title: 'Create tenant',
-        subtitle: 'Bootstrap the company, admin user and workspace defaults.',
-        sideNote: 'The shell already exists. This step only claims it.',
+        kicker: 'Registro',
+        title: 'Crear espacio',
+        subtitle: 'Configura la empresa, el usuario administrador y los valores.',
+        sideNote: 'La estructura ya existe. Este paso solo la reclama.',
         fields: <String>[
           'Nombre completo',
           'Email profesional',
-          'Contrasena',
+          'Contraseña',
           'Nombre de empresa',
         ],
-        chips: <String>['RBAC', 'INVITES', 'PLAN'],
+        chips: <String>['RBAC', 'INVITACIONES', 'PLAN'],
         primaryLabel: 'Continuar al onboarding',
         primaryRoute: AppRoutes.onboardingCompany,
         primaryIcon: Icons.arrow_forward_rounded,
@@ -280,34 +280,34 @@ _AuthCopy _copyForMode(AuthMode mode, String? token) {
       );
     case AuthMode.forgot:
       return const _AuthCopy(
-        kicker: 'Reset',
-        title: 'Recover access',
+        kicker: 'Restablecer',
+        title: 'Recuperar acceso',
         subtitle:
-            'Visible recovery path prepared for real email delivery later.',
+            'Ruta de recuperación visible preparada para la entrega de correos.',
         sideNote:
-            'Security is represented in UI before being wired in backend.',
+            'La seguridad está representada aquí antes de conectar el backend.',
         fields: <String>['Email profesional'],
-        chips: <String>['RESET', 'MAIL', 'SECURITY'],
+        chips: <String>['RESTABLECER', 'CORREO', 'SEGURIDAD'],
         primaryLabel: 'Enviar enlace mock',
         primaryRoute: AppRoutes.login,
         primaryIcon: Icons.mark_email_read_rounded,
         secondaryLabel: 'Volver al login',
         secondaryRoute: AppRoutes.login,
         secondaryIcon: Icons.arrow_back_rounded,
-        tertiaryLabel: 'Abrir invitacion demo',
+        tertiaryLabel: 'Abrir invitación demo',
         tertiaryRoute: '${AppRoutes.invitation}/sample-tenant-token',
       );
     case AuthMode.invitation:
       return _AuthCopy(
-        kicker: 'Invite',
-        title: 'Accept invitation',
+        kicker: 'Invitación',
+        title: 'Aceptar invitación',
         subtitle:
-            'Join tenant ${token ?? 'demo'} and enter the workspace shell.',
+            'Únete al espacio ${token ?? 'demo'} y entra al entorno de trabajo.',
         sideNote:
-            'Role and access exist visually even before policies are wired.',
-        fields: const <String>['Nombre', 'Contrasena'],
-        chips: const <String>['INVITE', 'PROJECT', 'CLIENT'],
-        primaryLabel: 'Aceptar invitacion',
+            'El rol y acceso existen visualmente antes de conectar las políticas.',
+        fields: const <String>['Nombre', 'Contraseña'],
+        chips: const <String>['INVITACIÓN', 'PROYECTO', 'CLIENTE'],
+        primaryLabel: 'Aceptar invitación',
         primaryRoute: AppRoutes.dashboard,
         primaryIcon: Icons.handshake_rounded,
         secondaryLabel: 'Volver al login',
