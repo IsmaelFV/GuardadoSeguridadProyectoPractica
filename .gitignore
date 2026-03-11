@@ -22,6 +22,11 @@ migrate_working_dir/
 # VS Code which you may wish to be included in version control, so this line
 # is commented out by default.
 #.vscode/
+# Exclude MCP server config which may contain secrets
+.vscode/mcp.json
+
+# Environment variables (never commit secrets)
+.env
 
 # Flutter/Dart/Pub related
 **/doc/api/

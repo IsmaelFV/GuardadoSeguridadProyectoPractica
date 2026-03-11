@@ -1,0 +1,10 @@
+^C:\USERS\RAFAE\DESKTOP\PRACTICAS\TASKFLOWIA\MOBILE\FLUTTER_APP\BUILD\WINDOWS\X64\CMAKEFILES\7733EECF03516D65A534A8CB3CB45C23\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -SC:/Users/rafae/Desktop/Practicas/TaskFlowIA/mobile/flutter_app/windows -BC:/Users/rafae/Desktop/Practicas/TaskFlowIA/mobile/flutter_app/build/windows/x64 --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file C:/Users/rafae/Desktop/Practicas/TaskFlowIA/mobile/flutter_app/build/windows/x64/practicas_pm_ai.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
