@@ -51,7 +51,7 @@ commit 61e0a653355b8d5891c503d534692c9a70a6e59e
 | Tema/UX | Dark mode, tokens de diseño |
 | i18n | Textos en español |
 
-### 2.4 Estadísticas del Diff
+### 2.4 Estadísticas del Diff   
 ```
 428 archivos cambiados
 2.454 inserciones (+)  ← archivos que solo existen en frontend (plataforma flat)
