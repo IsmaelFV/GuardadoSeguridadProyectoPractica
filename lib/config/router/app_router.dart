@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:practicas_pm_ai/features/landing/presentation/pages/landing_page.dart';
 import 'package:practicas_pm_ai/features/onboarding/presentation/pages/onboarding_pages.dart';
 import 'package:practicas_pm_ai/features/auth/presentation/pages/public_pages.dart';
 import 'package:practicas_pm_ai/features/dashboard/presentation/pages/dashboard_page.dart';
@@ -27,12 +28,17 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: AppRoutes.login,
+    initialLocation: AppRoutes.landing,
     refreshListenable: notifier,
     redirect: (BuildContext context, GoRouterState state) {
       return authRedirect(state, ref.read(authProvider));
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: AppRoutes.landing,
+        builder: (BuildContext context, GoRouterState state) =>
+            const LandingPage(),
+      ),
       GoRoute(
         path: AppRoutes.login,
         builder: (BuildContext context, GoRouterState state) =>

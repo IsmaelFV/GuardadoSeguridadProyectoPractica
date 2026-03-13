@@ -10,6 +10,7 @@ import 'package:practicas_pm_ai/config/router/app_routes.dart';
 // ---------------------------------------------------------------------------
 
 const _publicPrefixes = <String>[
+  AppRoutes.landing,
   AppRoutes.login,
   AppRoutes.register,
   AppRoutes.forgotPassword,
