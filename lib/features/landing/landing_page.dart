@@ -62,8 +62,8 @@ class _LandingHeader extends ConsumerWidget {
             isDark
                 ? 'assets/images/logo_white.png'
                 : 'assets/images/logo_black.png',
-            height: 32,
-            width: 32,
+            height: 44,
+            width: 44,
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(

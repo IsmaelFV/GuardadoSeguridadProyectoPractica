@@ -287,8 +287,8 @@ class _Sidebar extends ConsumerWidget {
                   Theme.of(context).brightness == Brightness.dark
                       ? 'assets/images/logo_white.png'
                       : 'assets/images/logo_black.png',
-                  width: 28,
-                  height: 28,
+                  width: 44,
+                  height: 44,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
