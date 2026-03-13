@@ -49,6 +49,8 @@ final themeModeProvider = Provider<ThemeMode>(
   (Ref ref) => ref.watch(themePreferenceProvider).themeMode,
 );
 
+final customCursorEnabledProvider = StateProvider<bool>((Ref ref) => true);
+
 String _sectionForRoute(String route) {
   final int thirdSlash = route.indexOf('/', 5);
   return thirdSlash > 0 ? route.substring(0, thirdSlash) : route;

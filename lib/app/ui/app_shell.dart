@@ -430,46 +430,69 @@ class _SidebarGroup extends StatelessWidget {
   }
 }
 
-class _SidebarItem extends StatelessWidget {
+class _SidebarItem extends StatefulWidget {
   const _SidebarItem({required this.item, required this.selected});
 
   final NavDestination item;
   final bool selected;
 
   @override
+  State<_SidebarItem> createState() => _SidebarItemState();
+}
+
+class _SidebarItemState extends State<_SidebarItem> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final AppColorTokens colors = context.colors;
+    final bool highlighted = widget.selected || _hovered;
 
-    return InkWell(
-      onTap: () => context.go(item.route),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-        padding: const EdgeInsets.fromLTRB(0, 6, 0, 6),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 2,
-              height: 20,
-              color: selected ? colors.accent : Colors.transparent,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Icon(
-              item.icon,
-              size: 18,
-              color: selected ? colors.textPrimary : colors.sidebarMuted,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                item.label.toUpperCase(),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: selected ? colors.textPrimary : colors.sidebarMuted,
-                  fontWeight: FontWeight.w400,
-                  letterSpacing: 1.0,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: () => context.go(widget.item.route),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+          decoration: BoxDecoration(
+            color: _hovered && !widget.selected
+                ? colors.backgroundSoft.withOpacity(0.5)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: <Widget>[
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 2,
+                height: 20,
+                color: highlighted ? colors.accent : Colors.transparent,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Icon(
+                widget.item.icon,
+                size: 18,
+                color: highlighted ? colors.textPrimary : colors.sidebarMuted,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  widget.item.label.toUpperCase(),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: highlighted
+                        ? colors.textPrimary
+                        : colors.sidebarMuted,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: 1.0,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

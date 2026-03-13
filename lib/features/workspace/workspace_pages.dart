@@ -47,8 +47,6 @@ class _BrandingWorkspacePage extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool desktop = constraints.maxWidth >= 1180;
-
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -64,31 +62,16 @@ class _BrandingWorkspacePage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.labelMedium,
               ),
               const SizedBox(height: AppSpacing.md),
-              if (desktop && themePanel != null)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: _BrandingHeroPanel(data: data)),
-                    const SizedBox(width: AppSpacing.lg),
-                    SizedBox(
-                      width: 360,
-                      child: _ThemeModeControlPanel(
-                        data: themePanel,
-                        emphasizeVisibility: true,
-                      ),
-                    ),
-                  ],
-                )
-              else ...<Widget>[
-                _BrandingHeroPanel(data: data),
-                if (themePanel != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.lg),
-                  _ThemeModeControlPanel(
-                    data: themePanel,
-                    emphasizeVisibility: true,
-                  ),
-                ],
+              _BrandingHeroPanel(data: data),
+              if (themePanel != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.lg),
+                _ThemeModeControlPanel(
+                  data: themePanel,
+                  emphasizeVisibility: true,
+                ),
               ],
+              const SizedBox(height: AppSpacing.lg),
+              const _CustomCursorControlPanel(),
               if (data.formSections.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.lg),
                 _BrandingSectionGrid(sections: data.formSections),
@@ -331,7 +314,10 @@ class _TaskBannerPanel extends StatelessWidget {
             ).textTheme.displayLarge?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text('TAREAS ABIERTAS', style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'TAREAS ABIERTAS',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
           ElevatedButton.icon(
             onPressed: () => handleAction(context, data.cta),
@@ -430,7 +416,10 @@ class _TaskListPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Lista de tareas', subtitle: 'TRABAJO ACTIVO'),
+          const SectionHeader(
+            title: 'Lista de tareas',
+            subtitle: 'TRABAJO ACTIVO',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...tasks.map(
             (StreetTaskItem task) => Padding(
@@ -513,7 +502,10 @@ class _ProjectPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Mi proyecto activo', subtitle: 'PROYECTOS'),
+          const SectionHeader(
+            title: 'Mi proyecto activo',
+            subtitle: 'PROYECTOS',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...projects.map(
             (ProjectMonogramData project) => Padding(
@@ -583,7 +575,10 @@ class _TeamPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Miembros del equipo', subtitle: 'PERSONAS'),
+          const SectionHeader(
+            title: 'Miembros del equipo',
+            subtitle: 'PERSONAS',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...team.map(
             (TeamMemberData member) => Padding(
@@ -666,7 +661,10 @@ class _MessagesPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Mensajes recientes', subtitle: 'BANDEJA DE ENTRADA'),
+          const SectionHeader(
+            title: 'Mensajes recientes',
+            subtitle: 'BANDEJA DE ENTRADA',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...messages.map(
             (MessagePreviewData message) => Padding(
@@ -974,6 +972,49 @@ class _ThemeModeControlPanel extends ConsumerWidget {
   }
 }
 
+class _CustomCursorControlPanel extends ConsumerWidget {
+  const _CustomCursorControlPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppColorTokens colors = context.colors;
+    final bool isEnabled = ref.watch(customCursorEnabledProvider);
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SectionHeader(
+            title: 'Cursor Personalizado',
+            subtitle: 'INTERFAZ',
+            trailing: ToneChip(
+              label: isEnabled ? 'ACTIVO' : 'INACTIVO',
+              tone: isEnabled ? AppTone.mint : AppTone.slate,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Activa o desactiva el cursor minimalista.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SwitchListTile(
+            title: Text(
+              'Usar cursor de punto',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            value: isEnabled,
+            onChanged: (bool value) =>
+                ref.read(customCursorEnabledProvider.notifier).state = value,
+            activeColor: colors.accent,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BrandingHeroPanel extends StatelessWidget {
   const _BrandingHeroPanel({required this.data});
 
@@ -1245,13 +1286,18 @@ class _AdminDashboard extends StatelessWidget {
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('ADMIN / DASHBOARD',
-                  style: Theme.of(context).textTheme.labelMedium),
+              Text(
+                'ADMIN / DASHBOARD',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
               const SizedBox(height: AppSpacing.md),
               if (desktop)
                 Row(
@@ -1355,11 +1401,15 @@ class _AdminBannerPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('PANEL DE ADMINISTRACIÓN',
-              style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'PANEL DE ADMINISTRACIÓN',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
-          Text('ATLAS STUDIO',
-              style: Theme.of(context).textTheme.headlineMedium),
+          Text(
+            'ATLAS STUDIO',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Gestión del tenant: usuarios, roles, facturación, integraciones y seguridad.',
@@ -1368,18 +1418,20 @@ class _AdminBannerPanel extends StatelessWidget {
           const SizedBox(height: AppSpacing.xxl),
           Text(
             '12',
-            style: Theme.of(context)
-                .textTheme
-                .displayLarge
-                ?.copyWith(color: colors.accent),
+            style: Theme.of(
+              context,
+            ).textTheme.displayLarge?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text('USUARIOS ACTIVOS',
-              style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'USUARIOS ACTIVOS',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
           ElevatedButton.icon(
             onPressed: () => showFeatureSnackBar(
-              context, 'Gestión de usuarios preparada para el backend.',
+              context,
+              'Gestión de usuarios preparada para el backend.',
             ),
             icon: const Icon(Icons.people_rounded, size: 18),
             label: const Text('GESTIONAR EQUIPO'),
@@ -1414,8 +1466,10 @@ class _AdminUsersPanel extends StatelessWidget {
                   AvatarBadge(label: u.initials),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: Text(u.name,
-                        style: Theme.of(context).textTheme.titleSmall),
+                    child: Text(
+                      u.name,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                   ),
                   ToneChip(label: u.role, tone: u.tone),
                 ],
@@ -1459,10 +1513,11 @@ class _AdminBillingPanel extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(e.key.toUpperCase(),
-                      style: Theme.of(context).textTheme.labelMedium),
-                  Text(e.value,
-                      style: Theme.of(context).textTheme.bodyMedium),
+                  Text(
+                    e.key.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  Text(e.value, style: Theme.of(context).textTheme.bodyMedium),
                 ],
               ),
             ),
@@ -1491,13 +1546,18 @@ class _MemberDashboard extends StatelessWidget {
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('MI ESPACIO / DASHBOARD',
-                  style: Theme.of(context).textTheme.labelMedium),
+              Text(
+                'MI ESPACIO / DASHBOARD',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
               const SizedBox(height: AppSpacing.md),
               if (desktop)
                 Row(
@@ -1514,10 +1574,7 @@ class _MemberDashboard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.lg),
-                    Expanded(
-                      flex: 5,
-                      child: _MemberTasksPanel(),
-                    ),
+                    Expanded(flex: 5, child: _MemberTasksPanel()),
                     const SizedBox(width: AppSpacing.lg),
                     SizedBox(
                       width: 320,
@@ -1586,25 +1643,32 @@ class _MemberBannerPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('MIS TAREAS DE HOY',
-              style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'MIS TAREAS DE HOY',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
-          Text('Buenos días, Ana',
-              style: Theme.of(context).textTheme.headlineMedium),
+          Text(
+            'Buenos días, Ana',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
-          Text('Tienes 4 tareas asignadas. 1 está bloqueada.',
-              style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            'Tienes 4 tareas asignadas. 1 está bloqueada.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           const SizedBox(height: AppSpacing.xxl),
           Text(
             '4',
-            style: Theme.of(context)
-                .textTheme
-                .displayLarge
-                ?.copyWith(color: colors.accent),
+            style: Theme.of(
+              context,
+            ).textTheme.displayLarge?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text('TAREAS PENDIENTES',
-              style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'TAREAS PENDIENTES',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
           ElevatedButton.icon(
             onPressed: () => context.go(AppRoutes.tasks),
@@ -1626,7 +1690,10 @@ class _MemberTasksPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Mis tareas asignadas', subtitle: 'TRABAJO ACTIVO'),
+          const SectionHeader(
+            title: 'Mis tareas asignadas',
+            subtitle: 'TRABAJO ACTIVO',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...<StreetTaskItem>[
             StreetTaskItem(
@@ -1661,7 +1728,8 @@ class _MemberTasksPanel extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: InkWell(
                 onTap: () => handleRouteOrMessage(
-                  context, task.route,
+                  context,
+                  task.route,
                   'La tarea está preparada para detalle.',
                 ),
                 child: Container(
@@ -1678,22 +1746,35 @@ class _MemberTasksPanel extends StatelessWidget {
                       Row(
                         children: <Widget>[
                           Expanded(
-                            child: Text(task.title,
-                                style: Theme.of(context).textTheme.titleSmall),
+                            child: Text(
+                              task.title,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
                           ),
-                          ToneChip(label: task.statusLabel, tone: task.statusTone),
+                          ToneChip(
+                            label: task.statusLabel,
+                            tone: task.statusTone,
+                          ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      Text(task.meta,
-                          style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        task.meta,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                       Row(
                         children: <Widget>[
-                          Expanded(child: Text(task.counts,
-                              style: Theme.of(context).textTheme.labelMedium)),
-                          Text(task.due,
-                              style: Theme.of(context).textTheme.labelMedium),
+                          Expanded(
+                            child: Text(
+                              task.counts,
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                          ),
+                          Text(
+                            task.due,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
                         ],
                       ),
                     ],
@@ -1729,8 +1810,12 @@ class _MemberTimePanel extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Expanded(child: Text(e.key,
-                      style: Theme.of(context).textTheme.bodySmall)),
+                  Expanded(
+                    child: Text(
+                      e.key,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
                   ToneChip(label: e.value, tone: AppTone.mint),
                 ],
               ),
@@ -1740,12 +1825,13 @@ class _MemberTimePanel extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text('TOTAL HOY',
-                  style: Theme.of(context).textTheme.labelMedium),
-              Text('5h 20m',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colors.accent,
-                  )),
+              Text('TOTAL HOY', style: Theme.of(context).textTheme.labelMedium),
+              Text(
+                '5h 20m',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: colors.accent),
+              ),
             ],
           ),
         ],
@@ -1790,12 +1876,19 @@ class _MemberNotificationsPanel extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(n.text,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontWeight: n.unread ? FontWeight.w600 : FontWeight.w400,
-                            )),
-                        Text(n.when,
-                            style: Theme.of(context).textTheme.labelSmall),
+                        Text(
+                          n.text,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                fontWeight: n.unread
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                        ),
+                        Text(
+                          n.when,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
                       ],
                     ),
                   ),
@@ -1831,13 +1924,18 @@ class _ClientDashboard extends StatelessWidget {
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('CLIENTE / VISTA DE PROYECTO',
-                  style: Theme.of(context).textTheme.labelMedium),
+              Text(
+                'CLIENTE / VISTA DE PROYECTO',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
               const SizedBox(height: AppSpacing.md),
               if (desktop)
                 Row(
@@ -1865,10 +1963,7 @@ class _ClientDashboard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.lg),
-                    SizedBox(
-                      width: 320,
-                      child: _ClientMessagesPanel(),
-                    ),
+                    SizedBox(width: 320, child: _ClientMessagesPanel()),
                   ],
                 )
               else if (tablet)
@@ -1925,11 +2020,15 @@ class _ClientBannerPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('PROGRESO DE TU PROYECTO',
-              style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'PROGRESO DE TU PROYECTO',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
-          Text('PM+IA DASHBOARD',
-              style: Theme.of(context).textTheme.headlineMedium),
+          Text(
+            'PM+IA DASHBOARD',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Vista de solo lectura del estado actual. Consulta hitos, entregas y comunícate con el equipo.',
@@ -1982,8 +2081,10 @@ class _ClientProgressPanel extends StatelessWidget {
                       strokeWidth: 8,
                       valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
                     ),
-                    Text('72%',
-                        style: Theme.of(context).textTheme.headlineSmall),
+                    Text(
+                      '72%',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                   ],
                 ),
               ),
@@ -1992,14 +2093,20 @@ class _ClientProgressPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('22 completadas',
-                        style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      '22 completadas',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const SizedBox(height: AppSpacing.sm),
-                    Text('7 en progreso',
-                        style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      '7 en progreso',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const SizedBox(height: AppSpacing.sm),
-                    Text('5 pendientes',
-                        style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      '5 pendientes',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),
@@ -2054,24 +2161,30 @@ class _ClientMilestonesPanel extends StatelessWidget {
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          child: Text(m.title,
-                              style: Theme.of(context).textTheme.titleSmall),
+                          child: Text(
+                            m.title,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
                         ),
                         ToneChip(
-                          label: m.percent == 100 ? 'COMPLETADO' : '${m.percent}%',
+                          label: m.percent == 100
+                              ? 'COMPLETADO'
+                              : '${m.percent}%',
                           tone: m.percent == 100
                               ? AppTone.sky
                               : m.percent > 50
-                                  ? AppTone.amber
-                                  : AppTone.slate,
+                              ? AppTone.amber
+                              : AppTone.slate,
                         ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Padding(
                       padding: const EdgeInsets.only(left: 26),
-                      child: Text('Fecha objetivo: ${m.date}',
-                          style: Theme.of(context).textTheme.bodySmall),
+                      child: Text(
+                        'Fecha objetivo: ${m.date}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                     if (m.percent > 0 && m.percent < 100) ...<Widget>[
                       const SizedBox(height: AppSpacing.sm),
@@ -2081,7 +2194,9 @@ class _ClientMilestonesPanel extends StatelessWidget {
                           value: m.percent / 100,
                           minHeight: 4,
                           backgroundColor: colors.stroke,
-                          valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            colors.accent,
+                          ),
                         ),
                       ),
                     ],
@@ -2111,12 +2226,24 @@ class _ClientDeliverablesPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Entregas recientes', subtitle: 'COMPLETADAS'),
+          const SectionHeader(
+            title: 'Entregas recientes',
+            subtitle: 'COMPLETADAS',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...<MapEntry<String, String>>[
-            const MapEntry('Módulo de autenticación', '10 Mar — Sanctum + RBAC'),
-            const MapEntry('Dashboard principal', '08 Mar — Responsive + dark mode'),
-            const MapEntry('Sistema de rutas', '05 Mar — 31 rutas configuradas'),
+            const MapEntry(
+              'Módulo de autenticación',
+              '10 Mar — Sanctum + RBAC',
+            ),
+            const MapEntry(
+              'Dashboard principal',
+              '08 Mar — Responsive + dark mode',
+            ),
+            const MapEntry(
+              'Sistema de rutas',
+              '05 Mar — 31 rutas configuradas',
+            ),
             const MapEntry('Onboarding wizard', '01 Mar — 4 pasos completos'),
           ].map(
             (MapEntry<String, String> d) => Padding(
@@ -2124,17 +2251,24 @@ class _ClientDeliverablesPanel extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Icon(Icons.check_circle_rounded,
-                      size: 20, color: toneColor(colors, AppTone.sky)),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 20,
+                    color: toneColor(colors, AppTone.sky),
+                  ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(d.key,
-                            style: Theme.of(context).textTheme.titleSmall),
-                        Text(d.value,
-                            style: Theme.of(context).textTheme.bodySmall),
+                        Text(
+                          d.key,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        Text(
+                          d.value,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -2160,19 +2294,36 @@ class _ClientMessagesPanel extends StatelessWidget {
           const SectionHeader(title: 'Mensajes', subtitle: 'COMUNICACIÓN'),
           const SizedBox(height: AppSpacing.lg),
           ...<_ClientMsg>[
-            const _ClientMsg('Jesus Martin', 'PM Lead',
-              'El sprint 04 va según lo previsto. Te comparto el avance.', 'Hace 2h', true),
-            const _ClientMsg('Nora Diaz', 'Designer',
-              'Los mockups del onboarding están listos para tu revisión.', 'Ayer', true),
-            const _ClientMsg('Laura Pinto', 'Tú',
-              'Me gusta la dirección del diseño. Pregunta sobre los colores...', 'Ayer', false),
+            const _ClientMsg(
+              'Jesus Martin',
+              'PM Lead',
+              'El sprint 04 va según lo previsto. Te comparto el avance.',
+              'Hace 2h',
+              true,
+            ),
+            const _ClientMsg(
+              'Nora Diaz',
+              'Designer',
+              'Los mockups del onboarding están listos para tu revisión.',
+              'Ayer',
+              true,
+            ),
+            const _ClientMsg(
+              'Laura Pinto',
+              'Tú',
+              'Me gusta la dirección del diseño. Pregunta sobre los colores...',
+              'Ayer',
+              false,
+            ),
           ].map(
             (_ClientMsg m) => Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: m.unread ? colors.accentBackground : colors.panelElevated,
+                  color: m.unread
+                      ? colors.accentBackground
+                      : colors.panelElevated,
                   borderRadius: AppRadius.card,
                   border: Border.all(
                     color: m.unread ? colors.accent : colors.stroke,
@@ -2183,19 +2334,24 @@ class _ClientMessagesPanel extends StatelessWidget {
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        Text(m.author,
-                            style: Theme.of(context).textTheme.titleSmall),
+                        Text(
+                          m.author,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                         const SizedBox(width: AppSpacing.xs),
-                        Text('(${m.role})',
-                            style: Theme.of(context).textTheme.bodySmall),
+                        Text(
+                          '(${m.role})',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         const Spacer(),
-                        Text(m.when,
-                            style: Theme.of(context).textTheme.labelSmall),
+                        Text(
+                          m.when,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    Text(m.text,
-                        style: Theme.of(context).textTheme.bodySmall),
+                    Text(m.text, style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
               ),
@@ -2214,10 +2370,12 @@ class _ClientMessagesPanel extends StatelessWidget {
                 Icon(Icons.lock_rounded, size: 14, color: colors.textSoft),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
-                  child: Text('Solo lectura — mensajes desde la app real.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textSoft,
-                      )),
+                  child: Text(
+                    'Solo lectura — mensajes desde la app real.',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.textSoft),
+                  ),
                 ),
               ],
             ),
