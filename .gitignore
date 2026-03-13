@@ -22,8 +22,9 @@ migrate_working_dir/
 # VS Code which you may wish to be included in version control, so this line
 # is commented out by default.
 #.vscode/
-# Exclude MCP server config which may contain secrets
+# Exclude files with secrets
 .vscode/mcp.json
+.vscode/launch.json
 
 # Environment variables (never commit secrets)
 .env

@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../features/workspace/widgets/notification_bell.dart';
 import '../data/mock_models.dart';
 import '../providers/app_providers.dart';
 import '../providers/auth_provider.dart';
 import '../providers/tenant_provider.dart';
-import '../router/app_routes.dart';
 import '../theme/app_tokens.dart';
 import 'app_widgets.dart';
 
@@ -187,14 +187,7 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          IconButton(
-            onPressed: () => context.go(AppRoutes.notifications),
-            icon: Icon(
-              Icons.notifications_none_rounded,
-              color: colors.textMuted,
-            ),
-            tooltip: 'Notificaciones',
-          ),
+          const NotificationBell(),
           IconButton(
             onPressed: () => ref.read(authProvider.notifier).signOut(),
             icon: Icon(Icons.logout_rounded, color: colors.textMuted),

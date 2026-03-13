@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/task_provider.dart';
 import '../../app/providers/tenant_provider.dart';
+import '../../app/providers/time_tracking_provider.dart';
 import '../../app/theme/app_tokens.dart';
 import '../../domain/models/task.dart';
+import '../../domain/models/time_entry.dart';
+import 'time_tracking_widget.dart';
+import 'widgets/task_files_widget.dart';
 
 // ---------------------------------------------------------------------------
 // Página principal
@@ -64,7 +68,14 @@ class TasksPage extends ConsumerWidget {
             error: (Object e, _) => _ErrorCard(message: e.toString()),
             data: (List<Task> tasks) => tasks.isEmpty
                 ? _EmptyState(projectId: projectId, projectName: projectName)
-                : _TaskList(tasks: tasks, projectId: projectId),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _TaskList(tasks: tasks, projectId: projectId),
+                      const SizedBox(height: AppSpacing.lg),
+                      _TimeEntriesSection(tasks: tasks),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -289,6 +300,38 @@ class _TaskRow extends ConsumerWidget {
             _AssigneeAvatar(assigneeId: task.assigneeId!, colors: colors),
             const SizedBox(width: AppSpacing.sm),
           ],
+          // ── Timer ─────────────────────────────────────────────────────
+          TimeTrackingWidget(
+            taskId: task.id,
+            tenantId: task.tenantId,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          // ── Manual time entry ─────────────────────────────────────────
+          IconButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => ManualTimeEntryDialog(
+                taskId: task.id,
+                taskTitle: task.title,
+              ),
+            ),
+            icon: Icon(Icons.more_time_rounded,
+                size: 18, color: colors.textSoft),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            tooltip: 'Registrar tiempo manual',
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          // ── Archivos adjuntos ────────────────────────────────────────────
+          IconButton(
+            onPressed: () => _showAttachments(context),
+            icon: Icon(Icons.attach_file_rounded,
+                size: 18, color: colors.textSoft),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            tooltip: 'Archivos adjuntos',
+          ),
+          const SizedBox(width: AppSpacing.sm),
           // ── Delete ───────────────────────────────────────────────────────
           IconButton(
             onPressed: () => _confirmDelete(context, ref),
@@ -299,6 +342,21 @@ class _TaskRow extends ConsumerWidget {
             tooltip: 'Eliminar tarea',
           ),
         ],
+      ),
+    );
+  }
+
+  void _showAttachments(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: context.colors.panel,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.card),
+        title: Text('Adjuntos · ${task.title}'),
+        content: SizedBox(
+          width: 420,
+          child: TaskFilesWidget(taskId: task.id),
+        ),
       ),
     );
   }
@@ -779,4 +837,220 @@ class _PriorityOption {
 
   final String value;
   final String label;
+}
+
+// ---------------------------------------------------------------------------
+// Sección de registros de tiempo
+// ---------------------------------------------------------------------------
+
+/// Muestra un resumen del tiempo total y la lista de registros de tiempo
+/// de todas las tareas de un proyecto.
+class _TimeEntriesSection extends ConsumerWidget {
+  const _TimeEntriesSection({required this.tasks});
+
+  final List<Task> tasks;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppColorTokens colors = context.colors;
+
+    // Recolectar todas las entradas de todas las tareas
+    final List<_TaskTimeData> allData = <_TaskTimeData>[];
+    bool anyLoading = false;
+
+    for (final Task task in tasks) {
+      final AsyncValue<List<TimeEntry>> entriesAsync =
+          ref.watch(taskTimeEntriesProvider(task.id));
+      entriesAsync.when(
+        loading: () => anyLoading = true,
+        error: (_, __) {},
+        data: (List<TimeEntry> entries) {
+          for (final TimeEntry entry in entries) {
+            allData.add(_TaskTimeData(task: task, entry: entry));
+          }
+        },
+      );
+    }
+
+    // Calcular total de minutos
+    final int totalMinutes =
+        allData.fold(0, (int sum, _TaskTimeData d) => sum + d.entry.minutes);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // ── Cabecera con total ────────────────────────────────────────
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: colors.panel,
+            borderRadius: AppRadius.card,
+            border: Border.all(color: colors.stroke),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.schedule_rounded, size: 18, color: colors.progress),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                'Tiempo registrado',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: colors.textPrimary,
+                    ),
+              ),
+              const Spacer(),
+              if (anyLoading)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Text(
+                  _formatTotalMinutes(totalMinutes),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colors.progress,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+            ],
+          ),
+        ),
+        // ── Lista de entradas ─────────────────────────────────────────
+        if (allData.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          ...allData.take(20).map(
+                (_TaskTimeData d) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: _TimeEntryRow(
+                    entry: d.entry,
+                    taskTitle: d.task.title,
+                  ),
+                ),
+              ),
+          if (allData.length > 20)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(
+                '+ ${allData.length - 20} registros más',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: colors.textMuted),
+                textAlign: TextAlign.center,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  String _formatTotalMinutes(int minutes) {
+    final int h = minutes ~/ 60;
+    final int m = minutes % 60;
+    if (h == 0) return '${m}m';
+    if (m == 0) return '${h}h';
+    return '${h}h ${m}m';
+  }
+}
+
+class _TaskTimeData {
+  const _TaskTimeData({required this.task, required this.entry});
+  final Task task;
+  final TimeEntry entry;
+}
+
+// ---------------------------------------------------------------------------
+// Fila de registro de tiempo
+// ---------------------------------------------------------------------------
+
+class _TimeEntryRow extends StatelessWidget {
+  const _TimeEntryRow({
+    required this.entry,
+    required this.taskTitle,
+  });
+
+  final TimeEntry entry;
+  final String taskTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: colors.panelElevated,
+        borderRadius: AppRadius.card,
+        border: Border.all(color: colors.stroke),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            entry.source == 'timer'
+                ? Icons.timer_rounded
+                : Icons.edit_rounded,
+            size: 14,
+            color: colors.textMuted,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  taskTitle,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (entry.note != null && entry.note!.isNotEmpty)
+                  Text(
+                    entry.note!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.textMuted,
+                          fontSize: 11,
+                        ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            '${entry.date.day.toString().padLeft(2, '0')}/'
+            '${entry.date.month.toString().padLeft(2, '0')}',
+            style: Theme.of(context)
+                .textTheme
+                .labelSmall
+                ?.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: colors.progress.withOpacity(0.12),
+              borderRadius: AppRadius.pill,
+              border: Border.all(color: colors.progress.withOpacity(0.35)),
+            ),
+            child: Text(
+              entry.formattedDuration,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.progress,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

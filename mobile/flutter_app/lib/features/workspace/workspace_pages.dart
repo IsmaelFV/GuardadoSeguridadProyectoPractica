@@ -19,6 +19,8 @@ class WorkspaceRoutePage extends ConsumerWidget {
       return const _BrandingWorkspacePage();
     }
 
+    // Dashboard tiene su propia página dedicada (DashboardPage).
+    // Se mantiene la ruta aquí solo como fallback.
     if (route == AppRoutes.dashboard) {
       return const _DashboardOverviewPage();
     }

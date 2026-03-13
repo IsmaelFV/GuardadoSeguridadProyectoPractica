@@ -4,7 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/onboarding/onboarding_pages.dart';
 import '../../features/public/public_pages.dart';
+import '../../features/workspace/dashboard_page.dart';
+import '../../features/workspace/members_page.dart';
+import '../../features/workspace/notifications_page.dart';
 import '../../features/workspace/projects_page.dart';
+import '../../features/workspace/reports_page.dart';
 import '../../features/workspace/tasks_page.dart';
 import '../../features/workspace/workspace_pages.dart';
 import '../providers/auth_provider.dart';
@@ -82,7 +86,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.dashboard,
             builder: (BuildContext context, GoRouterState state) =>
-                const WorkspaceRoutePage(route: AppRoutes.dashboard),
+                const DashboardPage(),
           ),
           GoRoute(
             path: AppRoutes.projects,
@@ -156,7 +160,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.reports,
             builder: (BuildContext context, GoRouterState state) =>
-                const WorkspaceRoutePage(route: AppRoutes.reports),
+                const ReportsPage(),
           ),
           GoRoute(
             path: AppRoutes.reportsEstimate,
@@ -227,7 +231,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.notifications,
             builder: (BuildContext context, GoRouterState state) =>
-                const WorkspaceRoutePage(route: AppRoutes.notifications),
+                const NotificationsPage(),
           ),
           GoRoute(
             path: AppRoutes.notificationPreferences,
@@ -244,7 +248,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.settingsUsersRoles,
             builder: (BuildContext context, GoRouterState state) =>
-                const WorkspaceRoutePage(route: AppRoutes.settingsUsersRoles),
+                const MembersPage(),
           ),
           GoRoute(
             path: AppRoutes.settingsBranding,
