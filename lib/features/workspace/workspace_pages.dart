@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../app/data/mock_models.dart';
 import '../../app/data/mock_repository.dart';
 import '../../app/providers/app_providers.dart';
@@ -46,8 +47,6 @@ class _BrandingWorkspacePage extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool desktop = constraints.maxWidth >= 1180;
-
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -63,31 +62,16 @@ class _BrandingWorkspacePage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.labelMedium,
               ),
               const SizedBox(height: AppSpacing.md),
-              if (desktop && themePanel != null)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: _BrandingHeroPanel(data: data)),
-                    const SizedBox(width: AppSpacing.lg),
-                    SizedBox(
-                      width: 360,
-                      child: _ThemeModeControlPanel(
-                        data: themePanel,
-                        emphasizeVisibility: true,
-                      ),
-                    ),
-                  ],
-                )
-              else ...<Widget>[
-                _BrandingHeroPanel(data: data),
-                if (themePanel != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.lg),
-                  _ThemeModeControlPanel(
-                    data: themePanel,
-                    emphasizeVisibility: true,
-                  ),
-                ],
+              _BrandingHeroPanel(data: data),
+              if (themePanel != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.lg),
+                _ThemeModeControlPanel(
+                  data: themePanel,
+                  emphasizeVisibility: true,
+                ),
               ],
+              const SizedBox(height: AppSpacing.lg),
+              const _CustomCursorControlPanel(),
               if (data.formSections.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.lg),
                 _BrandingSectionGrid(sections: data.formSections),
@@ -170,11 +154,18 @@ class InvoiceDetailPage extends StatelessWidget {
   }
 }
 
-class _DashboardOverviewPage extends StatelessWidget {
+class _DashboardOverviewPage extends ConsumerWidget {
   const _DashboardOverviewPage();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final DemoRole? demoRole = ref.watch(demoRoleProvider);
+
+    if (demoRole == DemoRole.admin) return const _AdminDashboard();
+    if (demoRole == DemoRole.member) return const _MemberDashboard();
+    if (demoRole == DemoRole.client) return const _ClientDashboard();
+
+    // PM or default (no demo / logged in)
     final DashboardSnapshot data = dashboardSnapshot;
 
     return LayoutBuilder(
@@ -323,7 +314,10 @@ class _TaskBannerPanel extends StatelessWidget {
             ).textTheme.displayLarge?.copyWith(color: colors.accent),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text('TAREAS ABIERTAS', style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'TAREAS ABIERTAS',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: AppSpacing.xl),
           ElevatedButton.icon(
             onPressed: () => handleAction(context, data.cta),
@@ -422,7 +416,10 @@ class _TaskListPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Lista de tareas', subtitle: 'TRABAJO ACTIVO'),
+          const SectionHeader(
+            title: 'Lista de tareas',
+            subtitle: 'TRABAJO ACTIVO',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...tasks.map(
             (StreetTaskItem task) => Padding(
@@ -505,7 +502,10 @@ class _ProjectPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Mi proyecto activo', subtitle: 'PROYECTOS'),
+          const SectionHeader(
+            title: 'Mi proyecto activo',
+            subtitle: 'PROYECTOS',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...projects.map(
             (ProjectMonogramData project) => Padding(
@@ -575,7 +575,10 @@ class _TeamPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Miembros del equipo', subtitle: 'PERSONAS'),
+          const SectionHeader(
+            title: 'Miembros del equipo',
+            subtitle: 'PERSONAS',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...team.map(
             (TeamMemberData member) => Padding(
@@ -658,7 +661,10 @@ class _MessagesPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const SectionHeader(title: 'Mensajes recientes', subtitle: 'BANDEJA DE ENTRADA'),
+          const SectionHeader(
+            title: 'Mensajes recientes',
+            subtitle: 'BANDEJA DE ENTRADA',
+          ),
           const SizedBox(height: AppSpacing.lg),
           ...messages.map(
             (MessagePreviewData message) => Padding(
@@ -966,6 +972,49 @@ class _ThemeModeControlPanel extends ConsumerWidget {
   }
 }
 
+class _CustomCursorControlPanel extends ConsumerWidget {
+  const _CustomCursorControlPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppColorTokens colors = context.colors;
+    final bool isEnabled = ref.watch(customCursorEnabledProvider);
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SectionHeader(
+            title: 'Cursor Personalizado',
+            subtitle: 'INTERFAZ',
+            trailing: ToneChip(
+              label: isEnabled ? 'ACTIVO' : 'INACTIVO',
+              tone: isEnabled ? AppTone.mint : AppTone.slate,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Activa o desactiva el cursor minimalista.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SwitchListTile(
+            title: Text(
+              'Usar cursor de punto',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            value: isEnabled,
+            onChanged: (bool value) =>
+                ref.read(customCursorEnabledProvider.notifier).state = value,
+            activeColor: colors.accent,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BrandingHeroPanel extends StatelessWidget {
   const _BrandingHeroPanel({required this.data});
 
@@ -1217,4 +1266,1128 @@ bool _shouldShowMainContent(WorkspacePageData data) {
 
 bool _shouldShowAside(WorkspacePageData data) {
   return data.showInsightPanel || data.timeline.isNotEmpty;
+}
+
+// ---------------------------------------------------------------------------
+// Admin dashboard
+// ---------------------------------------------------------------------------
+
+class _AdminDashboard extends StatelessWidget {
+  const _AdminDashboard();
+
+  @override
+  Widget build(BuildContext context) {
+    final DashboardSnapshot base = dashboardSnapshot;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool desktop = constraints.maxWidth >= 1320;
+        final bool tablet = constraints.maxWidth >= 920 && !desktop;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'ADMIN / DASHBOARD',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (desktop)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        children: <Widget>[
+                          _AdminBannerPanel(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _SprintPanel(data: base.sprint),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        children: <Widget>[
+                          _TaskListPanel(tasks: base.tasks),
+                          const SizedBox(height: AppSpacing.lg),
+                          _ProjectPanel(projects: base.projects),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    SizedBox(
+                      width: 320,
+                      child: Column(
+                        children: <Widget>[
+                          _AdminUsersPanel(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _AdminBillingPanel(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _MessagesPanel(messages: base.messages),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else if (tablet)
+                Column(
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: _AdminBannerPanel()),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(child: _SprintPanel(data: base.sprint)),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _TaskListPanel(tasks: base.tasks),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: _ProjectPanel(projects: base.projects)),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(child: _AdminUsersPanel()),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _AdminBillingPanel(),
+                  ],
+                )
+              else
+                Column(
+                  children: <Widget>[
+                    _AdminBannerPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _SprintPanel(data: base.sprint),
+                    const SizedBox(height: AppSpacing.lg),
+                    _TaskListPanel(tasks: base.tasks),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ProjectPanel(projects: base.projects),
+                    const SizedBox(height: AppSpacing.lg),
+                    _AdminUsersPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _AdminBillingPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _MessagesPanel(messages: base.messages),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AdminBannerPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      tone: AppTone.mint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'PANEL DE ADMINISTRACIÓN',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            'ATLAS STUDIO',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Gestión del tenant: usuarios, roles, facturación, integraciones y seguridad.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          Text(
+            '12',
+            style: Theme.of(
+              context,
+            ).textTheme.displayLarge?.copyWith(color: colors.accent),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'USUARIOS ACTIVOS',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          ElevatedButton.icon(
+            onPressed: () => showFeatureSnackBar(
+              context,
+              'Gestión de usuarios preparada para el backend.',
+            ),
+            icon: const Icon(Icons.people_rounded, size: 18),
+            label: const Text('GESTIONAR EQUIPO'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminUsersPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(title: 'Usuarios y roles', subtitle: 'RBAC'),
+          const SizedBox(height: AppSpacing.lg),
+          ...<_AdminUserRow>[
+            const _AdminUserRow('CV', 'Carlos Vega', 'ADMIN', AppTone.coral),
+            const _AdminUserRow('JM', 'Jesus Martin', 'PM LEAD', AppTone.mint),
+            const _AdminUserRow('AR', 'Ana Ruiz', 'DEV', AppTone.sky),
+            const _AdminUserRow('LV', 'Luis Vega', 'DEV', AppTone.sky),
+            const _AdminUserRow('ND', 'Nora Diaz', 'DESIGNER', AppTone.amber),
+            const _AdminUserRow('LP', 'Laura Pinto', 'CLIENTE', AppTone.slate),
+          ].map(
+            (_AdminUserRow u) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Row(
+                children: <Widget>[
+                  AvatarBadge(label: u.initials),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      u.name,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  ToneChip(label: u.role, tone: u.tone),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminUserRow {
+  const _AdminUserRow(this.initials, this.name, this.role, this.tone);
+  final String initials, name, role;
+  final AppTone tone;
+}
+
+class _AdminBillingPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      tone: AppTone.mint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(
+            title: 'Facturación',
+            subtitle: 'RESUMEN',
+            trailing: ToneChip(label: 'ENTERPRISE', tone: AppTone.mint),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ...<MapEntry<String, String>>[
+            const MapEntry('Facturas pendientes', '3 — 2.400 EUR'),
+            const MapEntry('Integraciones', 'Git, Calendar, Slack'),
+            const MapEntry('MFA', 'Habilitado'),
+            const MapEntry('API Keys', '3 activas'),
+          ].map(
+            (MapEntry<String, String> e) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Text(
+                    e.key.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  Text(e.value, style: Theme.of(context).textTheme.bodyMedium),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Member dashboard
+// ---------------------------------------------------------------------------
+
+class _MemberDashboard extends StatelessWidget {
+  const _MemberDashboard();
+
+  @override
+  Widget build(BuildContext context) {
+    final DashboardSnapshot base = dashboardSnapshot;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool desktop = constraints.maxWidth >= 1320;
+        final bool tablet = constraints.maxWidth >= 920 && !desktop;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'MI ESPACIO / DASHBOARD',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (desktop)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        children: <Widget>[
+                          _MemberBannerPanel(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _SprintPanel(data: base.sprint),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(flex: 5, child: _MemberTasksPanel()),
+                    const SizedBox(width: AppSpacing.lg),
+                    SizedBox(
+                      width: 320,
+                      child: Column(
+                        children: <Widget>[
+                          _MemberTimePanel(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _MemberNotificationsPanel(),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else if (tablet)
+                Column(
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: _MemberBannerPanel()),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(child: _SprintPanel(data: base.sprint)),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _MemberTasksPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: _MemberTimePanel()),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(child: _MemberNotificationsPanel()),
+                      ],
+                    ),
+                  ],
+                )
+              else
+                Column(
+                  children: <Widget>[
+                    _MemberBannerPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _SprintPanel(data: base.sprint),
+                    const SizedBox(height: AppSpacing.lg),
+                    _MemberTasksPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _MemberTimePanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _MemberNotificationsPanel(),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MemberBannerPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'MIS TAREAS DE HOY',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            'Buenos días, Ana',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Tienes 4 tareas asignadas. 1 está bloqueada.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          Text(
+            '4',
+            style: Theme.of(
+              context,
+            ).textTheme.displayLarge?.copyWith(color: colors.accent),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'TAREAS PENDIENTES',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          ElevatedButton.icon(
+            onPressed: () => context.go(AppRoutes.tasks),
+            icon: const Icon(Icons.checklist_rounded, size: 18),
+            label: const Text('VER MIS TAREAS'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberTasksPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(
+            title: 'Mis tareas asignadas',
+            subtitle: 'TRABAJO ACTIVO',
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ...<StreetTaskItem>[
+            StreetTaskItem(
+              title: 'IMPLEMENTAR RBAC MIDDLEWARE',
+              meta: 'PM+IA / backend',
+              counts: '50 / 30',
+              due: '14.03.2026',
+              statusLabel: 'EN PROGRESO',
+              statusTone: AppTone.amber,
+              route: AppRoutes.taskDetail('rbac-multiempresa'),
+            ),
+            StreetTaskItem(
+              title: 'TESTS E2E DEL DASHBOARD',
+              meta: 'PM+IA / testing',
+              counts: '20 / 4',
+              due: '18.03.2026',
+              statusLabel: 'POR HACER',
+              statusTone: AppTone.slate,
+              route: AppRoutes.taskDetail('tests-e2e'),
+            ),
+            StreetTaskItem(
+              title: 'FIX: TOKEN REFRESH LOOP',
+              meta: 'PM+IA / bug',
+              counts: '8 / 2',
+              due: '13.03.2026',
+              statusLabel: 'BLOQUEADA',
+              statusTone: AppTone.coral,
+              route: AppRoutes.taskDetail('token-fix'),
+            ),
+          ].map(
+            (StreetTaskItem task) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: InkWell(
+                onTap: () => handleRouteOrMessage(
+                  context,
+                  task.route,
+                  'La tarea está preparada para detalle.',
+                ),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: colors.panelElevated,
+                    borderRadius: AppRadius.card,
+                    border: Border.all(color: colors.stroke),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              task.title,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          ToneChip(
+                            label: task.statusLabel,
+                            tone: task.statusTone,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        task.meta,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              task.counts,
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                          ),
+                          Text(
+                            task.due,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberTimePanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(title: 'Registro de tiempo', subtitle: 'HOY'),
+          const SizedBox(height: AppSpacing.lg),
+          ...<MapEntry<String, String>>[
+            const MapEntry('RBAC middleware', '3h 20m'),
+            const MapEntry('Code review PR #41', '1h 15m'),
+            const MapEntry('Standup + planificación', '0h 45m'),
+          ].map(
+            (MapEntry<String, String> e) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      e.key,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  ToneChip(label: e.value, tone: AppTone.mint),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text('TOTAL HOY', style: Theme.of(context).textTheme.labelMedium),
+              Text(
+                '5h 20m',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: colors.accent),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberNotificationsPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(title: 'Notificaciones', subtitle: 'ACTIVIDAD'),
+          const SizedBox(height: AppSpacing.lg),
+          ...<_NotifItem>[
+            const _NotifItem('Jesus te asignó una tarea', 'Hace 15 min', true),
+            const _NotifItem('PR #42 necesita tu review', 'Hace 1h', true),
+            const _NotifItem('Sprint 04 actualizado', 'Hace 3h', false),
+            const _NotifItem('Tarea "API docs" completada', 'Ayer', false),
+          ].map(
+            (_NotifItem n) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(top: 6),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: n.unread ? colors.accent : colors.stroke,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          n.text,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                fontWeight: n.unread
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                        ),
+                        Text(
+                          n.when,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotifItem {
+  const _NotifItem(this.text, this.when, this.unread);
+  final String text, when;
+  final bool unread;
+}
+
+// ---------------------------------------------------------------------------
+// Client dashboard
+// ---------------------------------------------------------------------------
+
+class _ClientDashboard extends StatelessWidget {
+  const _ClientDashboard();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool desktop = constraints.maxWidth >= 1320;
+        final bool tablet = constraints.maxWidth >= 920 && !desktop;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'CLIENTE / VISTA DE PROYECTO',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (desktop)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        children: <Widget>[
+                          _ClientBannerPanel(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _ClientProgressPanel(),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        children: <Widget>[
+                          _ClientMilestonesPanel(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _ClientDeliverablesPanel(),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    SizedBox(width: 320, child: _ClientMessagesPanel()),
+                  ],
+                )
+              else if (tablet)
+                Column(
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: _ClientBannerPanel()),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(child: _ClientProgressPanel()),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ClientMilestonesPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: _ClientDeliverablesPanel()),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(child: _ClientMessagesPanel()),
+                      ],
+                    ),
+                  ],
+                )
+              else
+                Column(
+                  children: <Widget>[
+                    _ClientBannerPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ClientProgressPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ClientMilestonesPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ClientDeliverablesPanel(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ClientMessagesPanel(),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ClientBannerPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      tone: AppTone.sky,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'PROGRESO DE TU PROYECTO',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            'PM+IA DASHBOARD',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Vista de solo lectura del estado actual. Consulta hitos, entregas y comunícate con el equipo.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            children: const <Widget>[
+              ToneChip(label: 'SOLO LECTURA', tone: AppTone.slate),
+              ToneChip(label: 'SPRINT 04', tone: AppTone.mint),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientProgressPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      tone: AppTone.mint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('PROGRESO', style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.sm),
+          Text('Sprint 04', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: <Widget>[
+              SizedBox(
+                width: 104,
+                height: 104,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    CircularProgressIndicator(
+                      value: 1,
+                      strokeWidth: 8,
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.stroke),
+                    ),
+                    CircularProgressIndicator(
+                      value: 0.72,
+                      strokeWidth: 8,
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                    ),
+                    Text(
+                      '72%',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '22 completadas',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      '7 en progreso',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      '5 pendientes',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientMilestonesPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(title: 'Hitos del proyecto', subtitle: 'ROADMAP'),
+          const SizedBox(height: AppSpacing.lg),
+          ...<_MilestoneItem>[
+            const _MilestoneItem('Diseño UX aprobado', '15 Feb', 100),
+            const _MilestoneItem('Backend API v1', '01 Mar', 100),
+            const _MilestoneItem('Frontend dashboard', '15 Mar', 72),
+            const _MilestoneItem('Testing & QA', '01 Abr', 10),
+            const _MilestoneItem('Lanzamiento producción', '15 Abr', 0),
+          ].map(
+            (_MilestoneItem m) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: colors.panelElevated,
+                  borderRadius: AppRadius.card,
+                  border: Border.all(color: colors.stroke),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          m.percent == 100
+                              ? Icons.check_circle_rounded
+                              : Icons.flag_rounded,
+                          size: 18,
+                          color: m.percent == 100
+                              ? toneColor(colors, AppTone.sky)
+                              : colors.textMuted,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            m.title,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        ToneChip(
+                          label: m.percent == 100
+                              ? 'COMPLETADO'
+                              : '${m.percent}%',
+                          tone: m.percent == 100
+                              ? AppTone.sky
+                              : m.percent > 50
+                              ? AppTone.amber
+                              : AppTone.slate,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 26),
+                      child: Text(
+                        'Fecha objetivo: ${m.date}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    if (m.percent > 0 && m.percent < 100) ...<Widget>[
+                      const SizedBox(height: AppSpacing.sm),
+                      ClipRRect(
+                        borderRadius: AppRadius.pill,
+                        child: LinearProgressIndicator(
+                          value: m.percent / 100,
+                          minHeight: 4,
+                          backgroundColor: colors.stroke,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            colors.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MilestoneItem {
+  const _MilestoneItem(this.title, this.date, this.percent);
+  final String title, date;
+  final int percent;
+}
+
+class _ClientDeliverablesPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(
+            title: 'Entregas recientes',
+            subtitle: 'COMPLETADAS',
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ...<MapEntry<String, String>>[
+            const MapEntry(
+              'Módulo de autenticación',
+              '10 Mar — Sanctum + RBAC',
+            ),
+            const MapEntry(
+              'Dashboard principal',
+              '08 Mar — Responsive + dark mode',
+            ),
+            const MapEntry(
+              'Sistema de rutas',
+              '05 Mar — 31 rutas configuradas',
+            ),
+            const MapEntry('Onboarding wizard', '01 Mar — 4 pasos completos'),
+          ].map(
+            (MapEntry<String, String> d) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 20,
+                    color: toneColor(colors, AppTone.sky),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          d.key,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        Text(
+                          d.value,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientMessagesPanel extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final AppColorTokens colors = context.colors;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SectionHeader(title: 'Mensajes', subtitle: 'COMUNICACIÓN'),
+          const SizedBox(height: AppSpacing.lg),
+          ...<_ClientMsg>[
+            const _ClientMsg(
+              'Jesus Martin',
+              'PM Lead',
+              'El sprint 04 va según lo previsto. Te comparto el avance.',
+              'Hace 2h',
+              true,
+            ),
+            const _ClientMsg(
+              'Nora Diaz',
+              'Designer',
+              'Los mockups del onboarding están listos para tu revisión.',
+              'Ayer',
+              true,
+            ),
+            const _ClientMsg(
+              'Laura Pinto',
+              'Tú',
+              'Me gusta la dirección del diseño. Pregunta sobre los colores...',
+              'Ayer',
+              false,
+            ),
+          ].map(
+            (_ClientMsg m) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: m.unread
+                      ? colors.accentBackground
+                      : colors.panelElevated,
+                  borderRadius: AppRadius.card,
+                  border: Border.all(
+                    color: m.unread ? colors.accent : colors.stroke,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Text(
+                          m.author,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '(${m.role})',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const Spacer(),
+                        Text(
+                          m.when,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(m.text, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: colors.backgroundSoft,
+              borderRadius: AppRadius.card,
+              border: Border.all(color: colors.stroke),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.lock_rounded, size: 14, color: colors.textSoft),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Solo lectura — mensajes desde la app real.',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.textSoft),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientMsg {
+  const _ClientMsg(this.author, this.role, this.text, this.when, this.unread);
+  final String author, role, text, when;
+  final bool unread;
 }

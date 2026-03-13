@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/landing/landing_page.dart';
 import '../../features/onboarding/onboarding_pages.dart';
 import '../../features/public/public_pages.dart';
 import '../../features/workspace/workspace_pages.dart';
@@ -12,8 +13,13 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 class AppRouter {
   static final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: AppRoutes.login,
+    initialLocation: AppRoutes.landing,
     routes: <RouteBase>[
+      GoRoute(
+        path: AppRoutes.landing,
+        builder: (BuildContext context, GoRouterState state) =>
+            const LandingPage(),
+      ),
       GoRoute(
         path: AppRoutes.login,
         builder: (BuildContext context, GoRouterState state) =>

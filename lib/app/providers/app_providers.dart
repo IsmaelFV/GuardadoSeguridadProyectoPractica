@@ -31,7 +31,12 @@ class ThemePreferenceController extends StateNotifier<AppThemePreference> {
   }
 }
 
-final currentUserProvider = Provider<UserContextData>((Ref ref) => currentUser);
+final demoRoleProvider = StateProvider<DemoRole?>((Ref ref) => null);
+
+final currentUserProvider = Provider<UserContextData>((Ref ref) {
+  final DemoRole? role = ref.watch(demoRoleProvider);
+  return role?.user ?? currentUser;
+});
 final themePreferencesStoreProvider = Provider<ThemePreferencesStore>(
   (Ref ref) => ThemePreferencesStore(),
 );
@@ -43,12 +48,30 @@ final themePreferenceProvider =
 final themeModeProvider = Provider<ThemeMode>(
   (Ref ref) => ref.watch(themePreferenceProvider).themeMode,
 );
-final destinationsProvider = Provider<List<NavDestination>>(
-  (Ref ref) => appDestinations,
-);
-final bottomDestinationsProvider = Provider<List<NavDestination>>(
-  (Ref ref) => bottomDestinations,
-);
+
+final customCursorEnabledProvider = StateProvider<bool>((Ref ref) => true);
+
+String _sectionForRoute(String route) {
+  final int thirdSlash = route.indexOf('/', 5);
+  return thirdSlash > 0 ? route.substring(0, thirdSlash) : route;
+}
+
+final destinationsProvider = Provider<List<NavDestination>>((Ref ref) {
+  final DemoRole? role = ref.watch(demoRoleProvider);
+  if (role == null) return appDestinations;
+  final Set<String> allowed = role.allowedSections;
+  return appDestinations
+      .where((NavDestination d) => allowed.contains(_sectionForRoute(d.route)))
+      .toList();
+});
+final bottomDestinationsProvider = Provider<List<NavDestination>>((Ref ref) {
+  final DemoRole? role = ref.watch(demoRoleProvider);
+  if (role == null) return bottomDestinations;
+  final Set<String> allowed = role.allowedSections;
+  return bottomDestinations
+      .where((NavDestination d) => allowed.contains(_sectionForRoute(d.route)))
+      .toList();
+});
 final workspacePageProvider = Provider.family<WorkspacePageData, String>(
   (Ref ref, String route) => pageForRoute(route),
 );

@@ -4,6 +4,102 @@ enum NavGroup { workspace, delivery, control }
 
 enum AppTone { mint, amber, coral, sky, slate }
 
+enum DemoRole { admin, pm, member, client }
+
+extension DemoRoleExt on DemoRole {
+  String get label {
+    switch (this) {
+      case DemoRole.admin:
+        return 'Admin de empresa';
+      case DemoRole.pm:
+        return 'Jefe de proyecto';
+      case DemoRole.member:
+        return 'Miembro';
+      case DemoRole.client:
+        return 'Cliente';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case DemoRole.admin:
+        return Icons.admin_panel_settings_rounded;
+      case DemoRole.pm:
+        return Icons.engineering_rounded;
+      case DemoRole.member:
+        return Icons.person_rounded;
+      case DemoRole.client:
+        return Icons.visibility_rounded;
+    }
+  }
+
+  UserContextData get user {
+    switch (this) {
+      case DemoRole.admin:
+        return const UserContextData(
+          name: 'Carlos Vega',
+          email: 'carlos@atlasstudio.dev',
+          role: 'Administrador',
+          tenant: 'Atlas Studio',
+          plan: 'Enterprise',
+          initials: 'CV',
+        );
+      case DemoRole.pm:
+        return const UserContextData(
+          name: 'Jesus Martin',
+          email: 'jesus@atlasstudio.dev',
+          role: 'Project Lead',
+          tenant: 'Atlas Studio',
+          plan: 'Growth',
+          initials: 'JM',
+        );
+      case DemoRole.member:
+        return const UserContextData(
+          name: 'Ana Ruiz',
+          email: 'ana@atlasstudio.dev',
+          role: 'Developer',
+          tenant: 'Atlas Studio',
+          plan: 'Growth',
+          initials: 'AR',
+        );
+      case DemoRole.client:
+        return const UserContextData(
+          name: 'Laura Pinto',
+          email: 'laura@clientcorp.com',
+          role: 'Cliente externo',
+          tenant: 'Atlas Studio',
+          plan: 'Invitado',
+          initials: 'LP',
+        );
+    }
+  }
+
+  Set<String> get allowedSections {
+    switch (this) {
+      case DemoRole.admin:
+        return <String>{
+          '/app/dashboard', '/app/projects', '/app/tasks', '/app/time',
+          '/app/reports', '/app/ai', '/app/integrations', '/app/invoices',
+          '/app/notifications', '/app/settings', '/app/profile',
+        };
+      case DemoRole.pm:
+        return <String>{
+          '/app/dashboard', '/app/projects', '/app/tasks', '/app/time',
+          '/app/reports', '/app/ai', '/app/profile',
+        };
+      case DemoRole.member:
+        return <String>{
+          '/app/dashboard', '/app/tasks', '/app/time',
+          '/app/notifications', '/app/profile',
+        };
+      case DemoRole.client:
+        return <String>{
+          '/app/dashboard', '/app/projects', '/app/notifications',
+        };
+    }
+  }
+}
+
 class NavDestination {
   const NavDestination({
     required this.label,

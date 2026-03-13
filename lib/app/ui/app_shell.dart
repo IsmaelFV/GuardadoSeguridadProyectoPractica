@@ -27,6 +27,7 @@ class AppWorkspaceShell extends ConsumerWidget {
       bottomDestinationsProvider,
     );
     final UserContextData user = ref.watch(currentUserProvider);
+    final DemoRole? demoRole = ref.watch(demoRoleProvider);
     final double width = MediaQuery.of(context).size.width;
     final bool desktop = isDesktopWidth(width);
 
@@ -41,6 +42,7 @@ class AppWorkspaceShell extends ConsumerWidget {
                 destinations: destinations,
                 location: location,
                 user: user,
+                demoRole: demoRole,
               ),
             ),
       bottomNavigationBar: desktop
@@ -59,6 +61,7 @@ class AppWorkspaceShell extends ConsumerWidget {
                         destinations: destinations,
                         location: location,
                         user: user,
+                        demoRole: demoRole,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.lg),
@@ -67,6 +70,7 @@ class AppWorkspaceShell extends ConsumerWidget {
                         child: child,
                         location: location,
                         user: user,
+                        demoRole: demoRole,
                       ),
                     ),
                   ],
@@ -76,6 +80,7 @@ class AppWorkspaceShell extends ConsumerWidget {
                   location: location,
                   user: user,
                   showMenu: true,
+                  demoRole: demoRole,
                 ),
         ),
       ),
@@ -89,12 +94,14 @@ class _WorkspacePanel extends StatelessWidget {
     required this.location,
     required this.user,
     this.showMenu = false,
+    this.demoRole,
   });
 
   final Widget child;
   final String location;
   final UserContextData user;
   final bool showMenu;
+  final DemoRole? demoRole;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +115,12 @@ class _WorkspacePanel extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          _TopBar(location: location, user: user, showMenu: showMenu),
+          _TopBar(
+            location: location,
+            user: user,
+            showMenu: showMenu,
+            demoRole: demoRole,
+          ),
           Expanded(
             child: Container(
               decoration: BoxDecoration(
@@ -133,11 +145,13 @@ class _TopBar extends ConsumerWidget {
     required this.location,
     required this.user,
     required this.showMenu,
+    this.demoRole,
   });
 
   final String location;
   final UserContextData user;
   final bool showMenu;
+  final DemoRole? demoRole;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -162,7 +176,15 @@ class _TopBar extends ConsumerWidget {
                 icon: Icon(Icons.menu_rounded, color: colors.textPrimary),
               ),
             ),
-          if (!showMenu)
+          if (demoRole != null)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: ToneChip(
+                label: 'DEMO — ${demoRole!.label.toUpperCase()}',
+                tone: AppTone.mint,
+              ),
+            ),
+          if (!showMenu && demoRole == null)
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.lg),
               child: Text(
@@ -221,20 +243,32 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
-class _Sidebar extends StatelessWidget {
+class _Sidebar extends ConsumerWidget {
   const _Sidebar({
     required this.destinations,
     required this.location,
     required this.user,
+    this.demoRole,
   });
 
   final List<NavDestination> destinations;
   final String location;
   final UserContextData user;
+  final DemoRole? demoRole;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppColorTokens colors = context.colors;
+
+    final List<NavDestination> workspaceItems = destinations
+        .where((NavDestination item) => item.group == NavGroup.workspace)
+        .toList();
+    final List<NavDestination> deliveryItems = destinations
+        .where((NavDestination item) => item.group == NavGroup.delivery)
+        .toList();
+    final List<NavDestination> controlItems = destinations
+        .where((NavDestination item) => item.group == NavGroup.control)
+        .toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -243,21 +277,28 @@ class _Sidebar extends StatelessWidget {
         border: Border.all(color: colors.stroke),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-        ),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              'TASKFLOWIA',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: colors.textPrimary,
-                letterSpacing: 1.1,
-              ),
+            Row(
+              children: <Widget>[
+                Image.asset(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? 'assets/images/logo_white.png'
+                      : 'assets/images/logo_black.png',
+                  width: 44,
+                  height: 44,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'TASKFLOWIA',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: colors.textPrimary,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -273,48 +314,79 @@ class _Sidebar extends StatelessWidget {
                 context,
               ).textTheme.labelMedium?.copyWith(color: colors.sidebarMuted),
             ),
+            if (demoRole != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: colors.accentBackground,
+                  borderRadius: AppRadius.pill,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(demoRole!.icon, size: 16, color: colors.textOnAccent),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        demoRole!.label.toUpperCase(),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: colors.textOnAccent,
+                              letterSpacing: 0.5,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xl),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _SidebarGroup(
-                      title: 'WORKSPACE',
-                      items: destinations
-                          .where(
-                            (NavDestination item) =>
-                                item.group == NavGroup.workspace,
-                          )
-                          .toList(),
-                      location: location,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _SidebarGroup(
-                      title: 'DELIVERY',
-                      items: destinations
-                          .where(
-                            (NavDestination item) =>
-                                item.group == NavGroup.delivery,
-                          )
-                          .toList(),
-                      location: location,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _SidebarGroup(
-                      title: 'CONTROL',
-                      items: destinations
-                          .where(
-                            (NavDestination item) =>
-                                item.group == NavGroup.control,
-                          )
-                          .toList(),
-                      location: location,
-                    ),
+                    if (workspaceItems.isNotEmpty)
+                      _SidebarGroup(
+                        title: 'WORKSPACE',
+                        items: workspaceItems,
+                        location: location,
+                      ),
+                    if (deliveryItems.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.lg),
+                      _SidebarGroup(
+                        title: 'DELIVERY',
+                        items: deliveryItems,
+                        location: location,
+                      ),
+                    ],
+                    if (controlItems.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.lg),
+                      _SidebarGroup(
+                        title: 'CONTROL',
+                        items: controlItems,
+                        location: location,
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
+            if (demoRole != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    ref.read(demoRoleProvider.notifier).state = null;
+                    context.go(AppRoutes.landing);
+                  },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                  label: const Text('VOLVER A LANDING'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -358,46 +430,69 @@ class _SidebarGroup extends StatelessWidget {
   }
 }
 
-class _SidebarItem extends StatelessWidget {
+class _SidebarItem extends StatefulWidget {
   const _SidebarItem({required this.item, required this.selected});
 
   final NavDestination item;
   final bool selected;
 
   @override
+  State<_SidebarItem> createState() => _SidebarItemState();
+}
+
+class _SidebarItemState extends State<_SidebarItem> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final AppColorTokens colors = context.colors;
+    final bool highlighted = widget.selected || _hovered;
 
-    return InkWell(
-      onTap: () => context.go(item.route),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-        padding: const EdgeInsets.fromLTRB(0, 6, 0, 6),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 2,
-              height: 20,
-              color: selected ? colors.accent : Colors.transparent,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Icon(
-              item.icon,
-              size: 18,
-              color: selected ? colors.textPrimary : colors.sidebarMuted,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                item.label.toUpperCase(),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: selected ? colors.textPrimary : colors.sidebarMuted,
-                  fontWeight: FontWeight.w400,
-                  letterSpacing: 1.0,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: () => context.go(widget.item.route),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+          decoration: BoxDecoration(
+            color: _hovered && !widget.selected
+                ? colors.backgroundSoft.withOpacity(0.5)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: <Widget>[
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 2,
+                height: 20,
+                color: highlighted ? colors.accent : Colors.transparent,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Icon(
+                widget.item.icon,
+                size: 18,
+                color: highlighted ? colors.textPrimary : colors.sidebarMuted,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  widget.item.label.toUpperCase(),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: highlighted
+                        ? colors.textPrimary
+                        : colors.sidebarMuted,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: 1.0,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
