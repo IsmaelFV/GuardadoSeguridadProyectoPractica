@@ -546,11 +546,14 @@ class _RoleCardState extends ConsumerState<_RoleCard> {
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: <Widget>[
-                  Text(
-                    'ABRIR DEMO',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: _hovered ? colors.accent : colors.textSoft,
-                      letterSpacing: 0.8,
+                  Flexible(
+                    child: Text(
+                      'ABRIR DEMO',
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: _hovered ? colors.accent : colors.textSoft,
+                        letterSpacing: 0.8,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
