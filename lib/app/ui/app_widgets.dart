@@ -188,7 +188,8 @@ class WorkspaceHero extends StatelessWidget {
             runSpacing: AppSpacing.md,
             children: <Widget>[
               _ActionButton(action: data.primaryAction),
-              _ActionButton(action: data.secondaryAction),
+              if (data.secondaryAction != null)
+                _ActionButton(action: data.secondaryAction!),
             ],
           ),
         ],

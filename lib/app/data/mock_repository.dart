@@ -92,7 +92,11 @@ final DashboardSnapshot dashboardSnapshot = DashboardSnapshot(
     ),
   ],
   team: <TeamMemberData>[
-    TeamMemberData(initials: 'JM', name: 'Jesus Martin', role: 'líder de proyecto'),
+    TeamMemberData(
+      initials: 'JM',
+      name: 'Jesus Martin',
+      role: 'líder de proyecto',
+    ),
     TeamMemberData(initials: 'AR', name: 'Ana Ruiz', role: 'backend'),
     TeamMemberData(initials: 'LV', name: 'Luis Vega', role: 'frontend'),
     TeamMemberData(initials: 'ND', name: 'Nora Diaz', role: 'integraciones'),
@@ -100,7 +104,8 @@ final DashboardSnapshot dashboardSnapshot = DashboardSnapshot(
   messages: <MessagePreviewData>[
     MessagePreviewData(
       author: 'Ana Ruiz',
-      preview: 'Se necesita una decisión sobre la política antes de conectar la API.',
+      preview:
+          'Se necesita una decisión sobre la política antes de conectar la API.',
       unread: true,
       route: AppRoutes.notifications,
     ),
@@ -202,8 +207,8 @@ const List<NavDestination> appDestinations = <NavDestination>[
   ),
   NavDestination(
     label: 'Ajustes',
-    route: AppRoutes.settingsCompany,
-    hint: 'Tenant, roles y seguridad',
+    route: AppRoutes.settingsBranding,
+    hint: 'Tema, cursor y preferencias',
     icon: Icons.settings_outlined,
     group: NavGroup.control,
   ),
@@ -213,7 +218,8 @@ List<NavDestination> get bottomDestinations => appDestinations
     .where((NavDestination item) => item.inBottomBar)
     .toList(growable: false);
 
-WorkspacePageData pageForRoute(String route) {
+WorkspacePageData pageForRoute(String route, UserContextData user) {
+  final bool isAdmin = user.role.toLowerCase().contains('admin');
   switch (route) {
     case AppRoutes.dashboard:
       return WorkspacePageData(
@@ -1705,6 +1711,7 @@ WorkspacePageData pageForRoute(String route) {
         ],
       );
     case AppRoutes.settingsCompany:
+      if (!isAdmin) return pageForRoute(AppRoutes.dashboard, user);
       return WorkspacePageData(
         eyebrow: 'Tenant admin',
         title: 'Ajustes de empresa y workspace',
@@ -1741,6 +1748,7 @@ WorkspacePageData pageForRoute(String route) {
         ],
       );
     case AppRoutes.settingsUsersRoles:
+      if (!isAdmin) return pageForRoute(AppRoutes.dashboard, user);
       return WorkspacePageData(
         eyebrow: 'Access control',
         title: 'Usuarios, roles y permisos',
@@ -1793,33 +1801,37 @@ WorkspacePageData pageForRoute(String route) {
           label: 'Guardar branding',
           icon: Icons.color_lens_outlined,
         ),
-        secondaryAction: const ActionModel(
-          label: 'Seguridad',
-          icon: Icons.shield_outlined,
-          route: AppRoutes.settingsSecurity,
-          isPrimary: false,
-        ),
-        formSections: const <FormSectionData>[
-          FormSectionData(
-            title: 'Identidad',
-            description: 'Logo, nombre publico y claim.',
-            fields: <String>[
-              'Logo',
-              'Nombre publico',
-              'Color primario',
-              'Color acento',
-            ],
-          ),
-          FormSectionData(
-            title: 'Salidas de marca',
-            description: 'Aplicacion de marca en PDF y notificaciones.',
-            fields: <String>[
-              'Plantilla PDF',
-              'Firma email',
-              'Header login',
-              'Footer reportes',
-            ],
-          ),
+        secondaryAction: isAdmin
+            ? const ActionModel(
+                label: 'Seguridad',
+                icon: Icons.shield_outlined,
+                route: AppRoutes.settingsSecurity,
+                isPrimary: false,
+              )
+            : null,
+        formSections: <FormSectionData>[
+          if (isAdmin) ...const <FormSectionData>[
+            FormSectionData(
+              title: 'Identidad',
+              description: 'Logo, nombre publico y claim.',
+              fields: <String>[
+                'Logo',
+                'Nombre publico',
+                'Color primario',
+                'Color acento',
+              ],
+            ),
+            FormSectionData(
+              title: 'Salidas de marca',
+              description: 'Aplicacion de marca en PDF y notificaciones.',
+              fields: <String>[
+                'Plantilla PDF',
+                'Firma email',
+                'Header login',
+                'Footer reportes',
+              ],
+            ),
+          ],
         ],
         specialPanels: const <WorkspaceSpecialPanelData>[
           WorkspaceSpecialPanelData(
@@ -1828,9 +1840,16 @@ WorkspacePageData pageForRoute(String route) {
             description:
                 'Controla la apariencia global del workspace en claro, oscuro o siguiendo el sistema.',
           ),
+          WorkspaceSpecialPanelData(
+            type: WorkspaceSpecialPanelType.customCursorControl,
+            title: 'Cursor de la aplicación',
+            description:
+                'Activa el cursor programático inmersivo. Recomendado.',
+          ),
         ],
       );
     case AppRoutes.settingsSecurity:
+      if (!isAdmin) return pageForRoute(AppRoutes.dashboard, user);
       return WorkspacePageData(
         eyebrow: 'Security posture',
         title: 'Seguridad, sesiones y politicas',
@@ -1926,6 +1945,20 @@ WorkspacePageData pageForRoute(String route) {
           TableRowData(
             cells: <String>['Canal preferido', 'Inbox + push', 'Configurado'],
             route: AppRoutes.notificationPreferences,
+          ),
+        ],
+        specialPanels: const <WorkspaceSpecialPanelData>[
+          WorkspaceSpecialPanelData(
+            type: WorkspaceSpecialPanelType.themeModeControl,
+            title: 'Modo de interfaz',
+            description:
+                'Controla la apariencia global del workspace en claro, oscuro o siguiendo el sistema.',
+          ),
+          WorkspaceSpecialPanelData(
+            type: WorkspaceSpecialPanelType.customCursorControl,
+            title: 'Cursor de la aplicación',
+            description:
+                'Activa el cursor programático inmersivo. Recomendado.',
           ),
         ],
       );

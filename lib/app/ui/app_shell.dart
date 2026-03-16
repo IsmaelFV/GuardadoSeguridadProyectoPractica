@@ -379,7 +379,7 @@ class _Sidebar extends ConsumerWidget {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () {
-                    ref.read(demoRoleProvider.notifier).state = null;
+                    ref.read(demoRoleProvider.notifier).updateRole(null);
                     context.go(AppRoutes.landing);
                   },
                   icon: const Icon(Icons.arrow_back_rounded, size: 16),

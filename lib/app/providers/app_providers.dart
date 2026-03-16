@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/mock_models.dart';
+import '../data/demo_role_store.dart';
 import '../data/mock_repository.dart';
 import '../theme/app_theme_mode.dart';
 import '../theme/theme_preferences_store.dart';
@@ -31,7 +32,33 @@ class ThemePreferenceController extends StateNotifier<AppThemePreference> {
   }
 }
 
-final demoRoleProvider = StateProvider<DemoRole?>((Ref ref) => null);
+final demoRoleStoreProvider = Provider<DemoRoleStore>(
+  (Ref ref) => DemoRoleStore(),
+);
+
+class DemoRoleController extends StateNotifier<DemoRole?> {
+  DemoRoleController(this._store) : super(null) {
+    _loadRole();
+  }
+
+  final DemoRoleStore _store;
+
+  Future<void> _loadRole() async {
+    state = await _store.load();
+  }
+
+  Future<void> updateRole(DemoRole? role) async {
+    if (state == role) return;
+    state = role;
+    await _store.save(role);
+  }
+}
+
+final demoRoleProvider = StateNotifierProvider<DemoRoleController, DemoRole?>((
+  Ref ref,
+) {
+  return DemoRoleController(ref.watch(demoRoleStoreProvider));
+});
 
 final currentUserProvider = Provider<UserContextData>((Ref ref) {
   final DemoRole? role = ref.watch(demoRoleProvider);
@@ -72,7 +99,11 @@ final bottomDestinationsProvider = Provider<List<NavDestination>>((Ref ref) {
       .where((NavDestination d) => allowed.contains(_sectionForRoute(d.route)))
       .toList();
 });
-final workspacePageProvider = Provider.family<WorkspacePageData, String>(
-  (Ref ref, String route) => pageForRoute(route),
-);
+final workspacePageProvider = Provider.family<WorkspacePageData, String>((
+  Ref ref,
+  String route,
+) {
+  final UserContextData user = ref.watch(currentUserProvider);
+  return pageForRoute(route, user);
+});
 final searchQueryProvider = StateProvider<String>((Ref ref) => '');

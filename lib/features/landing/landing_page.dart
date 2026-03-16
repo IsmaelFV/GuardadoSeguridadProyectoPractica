@@ -499,7 +499,7 @@ class _RoleCardState extends ConsumerState<_RoleCard> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: () {
-          ref.read(demoRoleProvider.notifier).state = widget.role.demoRole;
+          ref.read(demoRoleProvider.notifier).updateRole(widget.role.demoRole);
           context.go(AppRoutes.dashboard);
         },
         child: AnimatedContainer(

@@ -37,13 +37,6 @@ class _BrandingWorkspacePage extends ConsumerWidget {
     final WorkspacePageData data = ref.watch(
       workspacePageProvider(AppRoutes.settingsBranding),
     );
-    final WorkspaceSpecialPanelData? themePanel = data.specialPanels
-        .where(
-          (WorkspaceSpecialPanelData panel) =>
-              panel.type == WorkspaceSpecialPanelType.themeModeControl,
-        )
-        .cast<WorkspaceSpecialPanelData?>()
-        .firstOrNull;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -63,15 +56,15 @@ class _BrandingWorkspacePage extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               _BrandingHeroPanel(data: data),
-              if (themePanel != null) ...<Widget>[
-                const SizedBox(height: AppSpacing.lg),
-                _ThemeModeControlPanel(
-                  data: themePanel,
-                  emphasizeVisibility: true,
+              const SizedBox(height: AppSpacing.lg),
+              if (data.specialPanels.isNotEmpty) ...<Widget>[
+                ...data.specialPanels.map(
+                  (panel) => Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                    child: _SpecialPanel(data: panel),
+                  ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.lg),
-              const _CustomCursorControlPanel(),
               if (data.formSections.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.lg),
                 _BrandingSectionGrid(sections: data.formSections),
@@ -858,18 +851,16 @@ class _SpecialPanel extends StatelessWidget {
     switch (data.type) {
       case WorkspaceSpecialPanelType.themeModeControl:
         return _ThemeModeControlPanel(data: data);
+      case WorkspaceSpecialPanelType.customCursorControl:
+        return const _CustomCursorControlPanel();
     }
   }
 }
 
 class _ThemeModeControlPanel extends ConsumerWidget {
-  const _ThemeModeControlPanel({
-    required this.data,
-    this.emphasizeVisibility = false,
-  });
+  const _ThemeModeControlPanel({required this.data});
 
   final WorkspaceSpecialPanelData data;
-  final bool emphasizeVisibility;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -893,15 +884,6 @@ class _ThemeModeControlPanel extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(data.description, style: Theme.of(context).textTheme.bodyMedium),
-          if (emphasizeVisibility) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'CAMBIO GLOBAL DE TEMA',
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: colors.accent),
-            ),
-          ],
           const SizedBox(height: AppSpacing.lg),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
@@ -1046,11 +1028,12 @@ class _BrandingHeroPanel extends StatelessWidget {
                 icon: Icon(data.primaryAction.icon, size: 18),
                 label: Text(data.primaryAction.label.toUpperCase()),
               ),
-              OutlinedButton.icon(
-                onPressed: () => handleAction(context, data.secondaryAction),
-                icon: Icon(data.secondaryAction.icon, size: 18),
-                label: Text(data.secondaryAction.label.toUpperCase()),
-              ),
+              if (data.secondaryAction != null)
+                OutlinedButton.icon(
+                  onPressed: () => handleAction(context, data.secondaryAction!),
+                  icon: Icon(data.secondaryAction!.icon, size: 18),
+                  label: Text(data.secondaryAction!.label.toUpperCase()),
+                ),
             ],
           ),
         ],

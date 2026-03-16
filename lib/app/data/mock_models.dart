@@ -78,23 +78,44 @@ extension DemoRoleExt on DemoRole {
     switch (this) {
       case DemoRole.admin:
         return <String>{
-          '/app/dashboard', '/app/projects', '/app/tasks', '/app/time',
-          '/app/reports', '/app/ai', '/app/integrations', '/app/invoices',
-          '/app/notifications', '/app/settings', '/app/profile',
+          '/app/dashboard',
+          '/app/projects',
+          '/app/tasks',
+          '/app/time',
+          '/app/reports',
+          '/app/ai',
+          '/app/integrations',
+          '/app/invoices',
+          '/app/notifications',
+          '/app/settings',
+          '/app/profile',
         };
       case DemoRole.pm:
         return <String>{
-          '/app/dashboard', '/app/projects', '/app/tasks', '/app/time',
-          '/app/reports', '/app/ai', '/app/profile',
+          '/app/dashboard',
+          '/app/projects',
+          '/app/tasks',
+          '/app/time',
+          '/app/reports',
+          '/app/ai',
+          '/app/settings',
+          '/app/profile',
         };
       case DemoRole.member:
         return <String>{
-          '/app/dashboard', '/app/tasks', '/app/time',
-          '/app/notifications', '/app/profile',
+          '/app/dashboard',
+          '/app/tasks',
+          '/app/time',
+          '/app/notifications',
+          '/app/settings',
+          '/app/profile',
         };
       case DemoRole.client:
         return <String>{
-          '/app/dashboard', '/app/projects', '/app/notifications',
+          '/app/dashboard',
+          '/app/projects',
+          '/app/notifications',
+          '/app/settings',
         };
     }
   }
@@ -246,7 +267,7 @@ class FormSectionData {
   final String note;
 }
 
-enum WorkspaceSpecialPanelType { themeModeControl }
+enum WorkspaceSpecialPanelType { themeModeControl, customCursorControl }
 
 class WorkspaceSpecialPanelData {
   const WorkspaceSpecialPanelData({
@@ -291,7 +312,7 @@ class WorkspacePageData {
   final String description;
   final String heroLabel;
   final ActionModel primaryAction;
-  final ActionModel secondaryAction;
+  final ActionModel? secondaryAction;
   final List<StatMetric> metrics;
   final List<CollectionItem> collections;
   final List<TimelineItem> timeline;
