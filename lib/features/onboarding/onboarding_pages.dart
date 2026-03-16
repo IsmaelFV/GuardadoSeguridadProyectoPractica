@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/data/mock_models.dart';
-import '../../app/data/mock_repository.dart';
-import '../../app/router/app_routes.dart';
-import '../../app/theme/app_tokens.dart';
-import '../../app/ui/app_widgets.dart';
+import '../../shared/data/mock_models.dart';
+import '../../shared/data/mock_repository.dart';
+import '../../config/router/app_routes.dart';
+import '../../config/theme/app_tokens.dart';
+import '../../shared/widgets/app_widgets.dart';
 
 class OnboardingStepPage extends StatelessWidget {
   const OnboardingStepPage({required this.route, super.key});

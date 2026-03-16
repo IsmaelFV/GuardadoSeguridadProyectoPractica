@@ -1,1 +1,0 @@
-void setWebCursorState(bool enabled) {}
