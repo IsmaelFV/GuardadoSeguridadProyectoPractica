@@ -33,6 +33,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+reference_fd_pm/
 
 # Symbolication related
 app.*.symbols
