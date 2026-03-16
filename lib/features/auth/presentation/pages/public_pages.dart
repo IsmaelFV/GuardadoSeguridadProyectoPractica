@@ -34,7 +34,10 @@ class PublicAuthPage extends StatelessWidget {
                   children: <Widget>[
                     Expanded(child: _AuthInfo(copy: copy)),
                     const SizedBox(width: AppSpacing.lg),
-                    SizedBox(width: 520, child: _AuthForm(copy: copy, mode: mode)),
+                    SizedBox(
+                      width: 520,
+                      child: _AuthForm(copy: copy, mode: mode),
+                    ),
                   ],
                 )
               : ListView(
@@ -165,23 +168,19 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
     super.dispose();
   }
 
-  String get _email {
+  String _fieldValue(String keyword) {
     for (int i = 0; i < widget.copy.fields.length; i++) {
-      if (widget.copy.fields[i].toLowerCase().contains('email')) {
+      if (widget.copy.fields[i].toLowerCase().contains(keyword)) {
         return _controllers[i].text.trim();
       }
     }
     return '';
   }
 
-  String get _password {
-    for (int i = 0; i < widget.copy.fields.length; i++) {
-      if (widget.copy.fields[i].toLowerCase().contains('contraseÃ±a')) {
-        return _controllers[i].text.trim();
-      }
-    }
-    return '';
-  }
+  String get _email => _fieldValue('email');
+  String get _password => _fieldValue('contrase');
+  String get _name => _fieldValue('nombre completo');
+  String get _companyName => _fieldValue('nombre de empresa');
 
   Future<void> _handlePrimaryAction() async {
     final AuthNotifier notifier = ref.read(authProvider.notifier);
@@ -189,7 +188,12 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
       case AuthMode.login:
         await notifier.signIn(email: _email, password: _password);
       case AuthMode.register:
-        await notifier.signUp(email: _email, password: _password);
+        await notifier.signUp(
+          email: _email,
+          password: _password,
+          name: _name,
+          companyName: _companyName,
+        );
       case AuthMode.forgot:
       case AuthMode.invitation:
         if (mounted) context.go(widget.copy.primaryRoute);
@@ -228,41 +232,40 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.xl),
-          ...widget.copy.fields.asMap().entries.map(
-            (MapEntry<int, String> entry) {
-              final int i = entry.key;
-              final String label = entry.value;
-              final bool isPassword =
-                  label.toLowerCase().contains('contraseÃ±a');
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: TextField(
-                  controller: _controllers[i],
-                  obscureText: isPassword ? _obscureText : false,
-                  keyboardType: label.toLowerCase().contains('email')
-                      ? TextInputType.emailAddress
+          ...widget.copy.fields.asMap().entries.map((
+            MapEntry<int, String> entry,
+          ) {
+            final int i = entry.key;
+            final String label = entry.value;
+            final bool isPassword = label.toLowerCase().contains('contraseÃ±a');
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: TextField(
+                controller: _controllers[i],
+                obscureText: isPassword ? _obscureText : false,
+                keyboardType: label.toLowerCase().contains('email')
+                    ? TextInputType.emailAddress
+                    : null,
+                decoration: InputDecoration(
+                  labelText: label,
+                  suffixIcon: isPassword
+                      ? IconButton(
+                          icon: Icon(
+                            _obscureText
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscureText = !_obscureText;
+                            });
+                          },
+                        )
                       : null,
-                  decoration: InputDecoration(
-                    labelText: label,
-                    suffixIcon: isPassword
-                        ? IconButton(
-                            icon: Icon(
-                              _obscureText
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscureText = !_obscureText;
-                              });
-                            },
-                          )
-                        : null,
-                  ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          }),
           if (errorMessage != null) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             Container(
@@ -312,7 +315,9 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
                   )
                 : Icon(widget.copy.primaryIcon, size: 18),
             label: Text(
-              isLoading ? 'PROCESANDO...' : widget.copy.primaryLabel.toUpperCase(),
+              isLoading
+                  ? 'PROCESANDO...'
+                  : widget.copy.primaryLabel.toUpperCase(),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -382,7 +387,8 @@ _AuthCopy _copyForMode(AuthMode mode, String? token) {
       return const _AuthCopy(
         kicker: 'Iniciar sesiÃ³n',
         title: 'Acceder al espacio',
-        subtitle: 'Ingresa al espacio y continÃºa con la configuraciÃ³n inicial.',
+        subtitle:
+            'Ingresa al espacio y continÃºa con la configuraciÃ³n inicial.',
         sideNote: 'Sin ruido de marketing. Solo acceso, roles y enrutamiento.',
         fields: <String>['Email profesional', 'ContraseÃ±a'],
         chips: <String>['SPA', 'SANCTUM', 'ESPACIO'],

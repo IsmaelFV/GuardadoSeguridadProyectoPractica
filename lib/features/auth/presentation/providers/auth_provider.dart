@@ -75,10 +75,7 @@ class AuthNotifier extends StateNotifier<AuthSessionState> {
   }
 
   /// Inicia sesiÃ³n con email y contraseÃ±a.
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     state = const AuthLoading();
     try {
       final user = await _repo.signIn(email, password);
@@ -92,14 +89,21 @@ class AuthNotifier extends StateNotifier<AuthSessionState> {
     }
   }
 
-  /// Registra un nuevo usuario con email y contraseÃ±a.
+  /// Registra un nuevo usuario creando empresa y cuenta.
   Future<void> signUp({
     required String email,
     required String password,
+    required String name,
+    required String companyName,
   }) async {
     state = const AuthLoading();
     try {
-      final user = await _repo.signUp(email, password);
+      final user = await _repo.signUp(
+        email: email,
+        password: password,
+        name: name,
+        companyName: companyName,
+      );
       // Si Supabase requiere confirmaciÃ³n de email, user puede ser no nulo
       // pero sin sesiÃ³n activa todavÃ­a.
       state = user != null
@@ -107,8 +111,8 @@ class AuthNotifier extends StateNotifier<AuthSessionState> {
           : const AuthUnauthenticated();
     } on AuthException catch (e) {
       state = AuthError(e.message);
-    } catch (_) {
-      state = const AuthError('Error inesperado al registrar usuario.');
+    } catch (e) {
+      state = AuthError('Error al registrar: $e');
     }
   }
 
@@ -145,9 +149,7 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthSessionState>(
 );
 
 /// Acceso directo al usuario autenticado actual, o `null` si no hay sesiÃ³n.
-final currentAuthUserProvider = Provider<User?>(
-  (Ref ref) {
-    final authState = ref.watch(authProvider);
-    return authState is AuthAuthenticated ? authState.user : null;
-  },
-);
+final currentAuthUserProvider = Provider<User?>((Ref ref) {
+  final authState = ref.watch(authProvider);
+  return authState is AuthAuthenticated ? authState.user : null;
+});

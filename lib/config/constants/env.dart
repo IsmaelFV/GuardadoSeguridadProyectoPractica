@@ -1,37 +1,23 @@
-/// Carga las variables de entorno necesarias para la aplicación.
-///
-/// Los valores se inyectan en tiempo de compilación mediante `--dart-define`:
-///   flutter run --dart-define=SUPABASE_URL=https://... --dart-define=SUPABASE_ANON_KEY=eyJ...
-///
-/// En desarrollo local, añade un archivo `.env` y usa un script o la configuración
-/// de VS Code / Android Studio para pasar los valores automáticamente.
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+/// Carga las variables de entorno desde el archivo `.env`.
+/// Asegúrate de que `.env` esté declarado en assets en pubspec.yaml
+/// y de llamar a `await dotenv.load()` antes de usar esta clase.
 class Env {
   Env._();
 
-  static const String supabaseUrl = String.fromEnvironment(
-    'SUPABASE_URL',
-    defaultValue: '',
-  );
+  static String get supabaseUrl => dotenv.env['SUPABASE_URL'] ?? '';
 
-  static const String supabaseAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-    defaultValue: '',
-  );
+  static String get supabaseAnonKey => dotenv.env['SUPABASE_ANON_KEY'] ?? '';
 
   /// Lanza una excepción si alguna variable requerida está vacía.
   /// Llamar una única vez al arrancar la aplicación.
   static void validate() {
     if (supabaseUrl.isEmpty) {
-      throw StateError(
-        'SUPABASE_URL está vacía. '
-        'Pásala con --dart-define=SUPABASE_URL=https://tu-proyecto.supabase.co',
-      );
+      throw StateError('SUPABASE_URL está vacía. Revisa el archivo .env');
     }
     if (supabaseAnonKey.isEmpty) {
-      throw StateError(
-        'SUPABASE_ANON_KEY está vacía. '
-        'Pásala con --dart-define=SUPABASE_ANON_KEY=eyJ...',
-      );
+      throw StateError('SUPABASE_ANON_KEY está vacía. Revisa el archivo .env');
     }
   }
 }

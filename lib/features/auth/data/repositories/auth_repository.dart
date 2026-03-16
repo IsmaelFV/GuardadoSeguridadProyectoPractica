@@ -20,18 +20,32 @@ class AuthRepository extends BaseRepository {
     return response.user;
   }
 
-  /// Registra un nuevo usuario con email y contraseÃ±a.
+  /// Registra un nuevo usuario creando primero el tenant (empresa)
+  /// y luego la cuenta en Supabase Auth con metadata para el trigger.
   ///
-  /// Devuelve el [User] creado o `null`.
-  /// Supabase puede requerir confirmaciÃ³n de email antes de activar la sesiÃ³n.
-  /// Lanza [AuthException] si el email ya existe o la contraseÃ±a no cumple
-  /// los requisitos del proyecto.
-  Future<User?> signUp(String email, String password) async {
-    final response = await client.auth.signUp(
+  /// El trigger `handle_new_auth_user` se encarga de insertar en
+  /// `public.users` y asignar el rol `admin_empresa` al primer usuario.
+  Future<User?> signUp({
+    required String email,
+    required String password,
+    required String name,
+    required String companyName,
+  }) async {
+    // 1. Crear tenant via función SECURITY DEFINER (bypasa RLS).
+    //    Los roles base se crean automáticamente por el trigger seed_default_roles.
+    final response = await client.rpc(
+      'create_tenant_with_roles',
+      params: {'p_name': companyName},
+    );
+    final String tenantId = response as String;
+
+    // 2. Registrar usuario con metadata (el trigger asigna admin_empresa)
+    final authResponse = await client.auth.signUp(
       email: email,
       password: password,
+      data: {'name': name, 'tenant_id': tenantId},
     );
-    return response.user;
+    return authResponse.user;
   }
 
   /// Cierra la sesiÃ³n del usuario actual e invalida el JWT en Supabase.
