@@ -3,35 +3,52 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:practicas_pm_ai/app/app.dart';
-import 'package:practicas_pm_ai/app/router/app_routes.dart';
-import 'package:practicas_pm_ai/app/theme/app_theme.dart';
-import 'package:practicas_pm_ai/app/theme/theme_preferences_store.dart';
-import 'package:practicas_pm_ai/features/workspace/workspace_pages.dart';
+import 'package:practicas_pm_ai/config/router/app_routes.dart';
+import 'package:practicas_pm_ai/config/theme/app_theme.dart';
+import 'package:practicas_pm_ai/features/landing/presentation/pages/landing_page.dart';
+import 'package:practicas_pm_ai/shared/widgets/workspace_pages.dart';
 
 void main() {
-  testWidgets('renders login entrypoint', (WidgetTester tester) async {
+  testWidgets('renders landing page', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
 
-    await tester.pumpWidget(const ProviderScope(child: PracticasPmAiApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          home: const LandingPage(),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Access workspace'), findsOneWidget);
     expect(find.text('TASKFLOWIA'), findsOneWidget);
   });
 
-  testWidgets('applies stored dark theme preference', (
+  testWidgets('landing page shows auth buttons on desktop', (
     WidgetTester tester,
   ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      ThemePreferencesStore.themePreferenceKey: 'dark',
-    });
+    SharedPreferences.setMockInitialValues(<String, Object>{});
 
-    await tester.pumpWidget(const ProviderScope(child: PracticasPmAiApp()));
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          home: const LandingPage(),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    final BuildContext context = tester.element(find.text('TASKFLOWIA').first);
-    expect(Theme.of(context).brightness, Brightness.dark);
+    expect(find.text('INICIAR SESIÓN'), findsWidgets);
+    expect(find.text('CREAR CUENTA'), findsWidgets);
   });
 
   testWidgets('branding page shows theme mode selector', (
