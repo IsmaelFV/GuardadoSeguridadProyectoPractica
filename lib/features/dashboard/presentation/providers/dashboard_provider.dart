@@ -16,7 +16,7 @@ import '../../../auth/presentation/providers/tenant_provider.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de dashboard.
+/// Instancia única del repositorio de dashboard.
 
 final dashboardRepositoryProvider = Provider<DashboardRepository>(
 
@@ -66,7 +66,7 @@ class DashboardStats {
 
 
 
-  /// Porcentaje de tareas completadas (0â€“100).
+  /// Porcentaje de tareas completadas (0–100).
 
   double get completionRate =>
 
@@ -170,7 +170,7 @@ final dashboardStatsProvider = FutureProvider.autoDispose<DashboardStats?>(
 
 
 
-/// Lista de actividad reciente (Ãºltimos 10 registros de tiempo) del workspace.
+/// Lista de actividad reciente (últimos 10 registros de tiempo) del workspace.
 
 final recentActivityProvider =
 

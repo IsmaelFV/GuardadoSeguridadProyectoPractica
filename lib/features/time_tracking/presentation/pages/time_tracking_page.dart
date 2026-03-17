@@ -644,7 +644,7 @@ class _ManualTimeEntryDialogState
 
                             int.tryParse(v) == null) {
 
-                          return 'NÃºmero inválido';
+                          return 'Número inválido';
 
                         }
 
@@ -682,7 +682,7 @@ class _ManualTimeEntryDialogState
 
                             int.tryParse(v) == null) {
 
-                          return 'NÃºmero inválido';
+                          return 'Número inválido';
 
                         }
 

@@ -18,7 +18,7 @@ import '../../../auth/presentation/providers/tenant_provider.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de proyectos.
+/// Instancia única del repositorio de proyectos.
 
 final projectRepositoryProvider = Provider<ProjectRepository>(
 
