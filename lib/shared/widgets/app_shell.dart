@@ -1429,7 +1429,7 @@ class _TenantSelector extends ConsumerWidget {
 
             (t) => t.id == tenantId,
 
-            orElse: () => tenantState.tenants.first!,
+            orElse: () => tenantState.tenants.first,
 
           );
 
