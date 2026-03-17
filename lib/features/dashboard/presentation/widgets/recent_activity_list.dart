@@ -4,7 +4,7 @@ import '../../../../config/theme/app_tokens.dart';
 import '../../data/repositories/dashboard_repository.dart';
 
 /// Lista vertical que muestra los elementos de actividad reciente
-/// del workspace (Ãºltimas entradas de tiempo registradas).
+/// del workspace (últimas entradas de tiempo registradas).
 class RecentActivityList extends StatelessWidget {
   const RecentActivityList({required this.activities, super.key});
 

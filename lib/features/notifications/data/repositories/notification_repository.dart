@@ -56,7 +56,7 @@ class NotificationRepository extends BaseRepository {
 
 
 
-  /// Devuelve el nÃºmero de notificaciones no leídas del usuario.
+  /// Devuelve el número de notificaciones no leídas del usuario.
 
   Future<int> getUnreadCount({
 

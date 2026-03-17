@@ -22,7 +22,7 @@ import '../../../auth/presentation/providers/tenant_provider.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de time tracking.
+/// Instancia única del repositorio de time tracking.
 
 final timeTrackingRepositoryProvider = Provider<TimeTrackingRepository>(
 

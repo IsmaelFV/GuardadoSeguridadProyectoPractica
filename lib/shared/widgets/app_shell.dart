@@ -701,7 +701,7 @@ class _TopBar extends ConsumerWidget {
 
 
 
-            tooltip: 'Cerrar sesin',
+            tooltip: 'Cerrar sesión',
 
 
 
@@ -1237,7 +1237,7 @@ class _Sidebar extends ConsumerWidget {
 
 
 
-/// muestra Ãºnicamente el nombre del tenant como texto.
+/// muestra únicamente el nombre del tenant como texto.
 
 
 
@@ -1365,7 +1365,7 @@ class _TenantSelector extends ConsumerWidget {
 
 
 
-    // MÃºltiples tenants â€” selector desplegable
+    // Múltiples tenants â€” selector desplegable
 
 
 

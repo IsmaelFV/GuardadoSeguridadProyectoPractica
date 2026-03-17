@@ -48,7 +48,7 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// El router escucha [authProvider] a través de [AuthStateListenable] y
 
-/// re-evalÃºa el redirect cada vez que la sesión cambia.
+/// re-evalúa el redirect cada vez que la sesión cambia.
 
 final routerProvider = Provider<GoRouter>((ref) {
 
