@@ -1,1 +1,1 @@
-void setWebCursorState(bool enabled) {}
+void setWebCursorState(bool enabled) {}
