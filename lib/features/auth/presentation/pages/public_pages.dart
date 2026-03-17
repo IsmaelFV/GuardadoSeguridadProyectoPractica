@@ -600,6 +600,8 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
 
   bool _obscureText = true;
 
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
 
 
   late final List<TextEditingController> _controllers;
@@ -736,7 +738,7 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
 
   Future<void> _handlePrimaryAction() async {
 
-
+    if (!_formKey.currentState!.validate()) return;
 
     final AuthNotifier notifier = ref.read(authProvider.notifier);
 
@@ -860,19 +862,30 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
 
     return SurfaceCard(
 
+      child: Form(
 
+        key: _formKey,
 
-      child: Column(
-
-
+        child: Column(
 
         crossAxisAlignment: CrossAxisAlignment.start,
 
-
-
         children: <Widget>[
 
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => context.go(AppRoutes.landing),
+              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+              label: const Text('VOLVER'),
+              style: TextButton.styleFrom(
+                foregroundColor: context.colors.textMuted,
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          ),
 
+          const SizedBox(height: AppSpacing.sm),
 
           Text(
 
@@ -956,6 +969,8 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
 
             final bool isPassword = label.toLowerCase().contains('contraseña');
 
+            final bool isEmail = label.toLowerCase().contains('email');
+
 
 
             return Padding(
@@ -966,7 +981,7 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
 
 
 
-              child: TextField(
+              child: TextFormField(
 
 
 
@@ -978,7 +993,7 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
 
 
 
-                keyboardType: label.toLowerCase().contains('email')
+                keyboardType: isEmail
 
 
 
@@ -987,6 +1002,19 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
 
 
                     : null,
+
+                validator: (String? value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Este campo es obligatorio.';
+                  }
+                  if (isEmail && !value.contains('@')) {
+                    return 'Introduce un email válido.';
+                  }
+                  if (isPassword && value.length < 6) {
+                    return 'Mínimo 6 caracteres.';
+                  }
+                  return null;
+                },
 
 
 
@@ -1373,6 +1401,8 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
         ],
 
 
+
+      ),
 
       ),
 
