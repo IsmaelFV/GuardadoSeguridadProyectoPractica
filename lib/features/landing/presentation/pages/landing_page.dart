@@ -178,7 +178,7 @@ class _DesktopBody extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         Text(
-                          'Control de tiempo, estimaciones inteligentes, facturacin e integraciones. Todo en un espacio multi-empresa.',
+                          'Control de tiempo, estimaciones inteligentes, facturación e integraciones. Todo en un espacio multi-empresa.',
                           style: Theme.of(context)
                               .textTheme
                               .bodyLarge
@@ -224,7 +224,7 @@ class _DesktopBody extends StatelessWidget {
                 label: 'ACCESO',
                 title: 'Empieza ahora',
                 subtitle:
-                    'Inicia sesin o crea tu espacio de trabajo para configurar tu organizacin.',
+                    'Inicia sesión o crea tu espacio de trabajo para configurar tu organización.',
               ),
 
               const SizedBox(height: AppSpacing.xl),
@@ -374,7 +374,7 @@ class _MetricsRow extends StatelessWidget {
       spacing: AppSpacing.xl,
       runSpacing: AppSpacing.md,
       children: const <_MetricItem>[
-        _MetricItem(value: '11', label: 'MDULOS'),
+        _MetricItem(value: '11', label: 'MÓDULOS'),
         _MetricItem(value: '31', label: 'RUTAS'),
         _MetricItem(value: '4', label: 'ROLES'),
         _MetricItem(value: '∞', label: 'TENANTS'),
@@ -485,7 +485,7 @@ class _RolesGrid extends StatelessWidget {
       icon: Icons.visibility_rounded,
       title: 'Cliente (solo lectura)',
       description:
-          'Vista de progreso del proyecto, hitos, entregas y comunicacin con el equipo.',
+          'Vista de progreso del proyecto, hitos, entregas y comunicación con el equipo.',
       demoRole: DemoRole.client,
     ),
   ];
