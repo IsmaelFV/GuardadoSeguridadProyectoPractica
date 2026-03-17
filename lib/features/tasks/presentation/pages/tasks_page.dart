@@ -1162,7 +1162,7 @@ class _ErrorCard extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
-// Diálogo de creación  (pÃºblico para uso desde _EmptyState y _CreateTaskButton)
+// Diálogo de creación  (público para uso desde _EmptyState y _CreateTaskButton)
 
 // ---------------------------------------------------------------------------
 

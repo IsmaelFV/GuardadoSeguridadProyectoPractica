@@ -568,7 +568,7 @@ class _AttachmentTile extends ConsumerWidget {
 
 // ---------------------------------------------------------------------------
 
-// Icono segÃºn extensión del archivo
+// Icono según extensión del archivo
 
 // ---------------------------------------------------------------------------
 

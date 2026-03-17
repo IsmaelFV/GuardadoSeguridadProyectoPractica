@@ -22,7 +22,7 @@ import '../../../auth/presentation/providers/tenant_provider.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de notificaciones.
+/// Instancia única del repositorio de notificaciones.
 
 final notificationRepositoryProvider = Provider<NotificationRepository>(
 
@@ -84,7 +84,7 @@ final notificationsProvider =
 
 
 
-/// NÃºmero de notificaciones no leídas del usuario.
+/// Número de notificaciones no leídas del usuario.
 
 final unreadNotificationCountProvider = FutureProvider.autoDispose<int>(
 

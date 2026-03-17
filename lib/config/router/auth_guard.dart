@@ -16,7 +16,7 @@ import '../../shared/providers/app_providers.dart';
 
 // ---------------------------------------------------------------------------
 
-// Rutas pÃºblicas (sin autenticación requerida)
+// Rutas públicas (sin autenticación requerida)
 
 // ---------------------------------------------------------------------------
 
@@ -60,17 +60,17 @@ bool _isPublicRoute(String location) {
 
 
 
-/// EvalÃºa si GoRouter debe redirigir al usuario.
+/// Evalúa si GoRouter debe redirigir al usuario.
 
 ///
 
 /// Reglas:
 
-/// - Mientras se determina la sesión ([AuthLoading]) â†’ no redirigir.
+/// - Mientras se determina la sesión ([AuthLoading]) → no redirigir.
 
-/// - Usuario no autenticado en ruta protegida â†’ redirigir a [AppRoutes.login].
+/// - Usuario no autenticado en ruta protegida → redirigir a [AppRoutes.login].
 
-/// - Usuario autenticado en ruta pÃºblica â†’ redirigir a [AppRoutes.dashboard].
+/// - Usuario autenticado en ruta pública → redirigir a [AppRoutes.dashboard].
 
 String? authRedirect(GoRouterState state, AuthSessionState authState, bool isDemoMode) {
 
@@ -104,7 +104,7 @@ String? authRedirect(GoRouterState state, AuthSessionState authState, bool isDem
 
 /// Escucha cambios en [authProvider] y notifica a GoRouter para que
 
-/// re-evalÃºe los redirects automáticamente cuando la sesión cambia.
+/// re-evalúe los redirects automáticamente cuando la sesión cambia.
 
 class AuthStateListenable extends ChangeNotifier {
 

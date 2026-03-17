@@ -18,7 +18,7 @@ import '../../../auth/presentation/providers/tenant_provider.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de miembros.
+/// Instancia única del repositorio de miembros.
 
 final memberRepositoryProvider = Provider<MemberRepository>(
 

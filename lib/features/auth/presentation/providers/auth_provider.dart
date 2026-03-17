@@ -20,7 +20,7 @@ import '../../data/repositories/auth_repository.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de autenticación.
+/// Instancia única del repositorio de autenticación.
 
 final authRepositoryProvider = Provider<AuthRepository>(
 
@@ -288,7 +288,7 @@ class AuthNotifier extends StateNotifier<AuthSessionState> {
 
 /// Los widgets escuchan este provider para reaccionar a cambios de sesión.
 
-/// GoRouter re-evalÃºa los redirects automáticamente cuando este estado cambia.
+/// GoRouter re-evalúa los redirects automáticamente cuando este estado cambia.
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthSessionState>(
 

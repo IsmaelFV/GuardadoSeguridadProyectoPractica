@@ -106,7 +106,7 @@ class ReportRepository extends BaseRepository {
 
     } else {
 
-      // Sin tareas â†’ reporte vacío
+      // Sin tareas → reporte vacío
 
       return ProjectReport(
 
@@ -294,7 +294,7 @@ class ReportRepository extends BaseRepository {
 
 
 
-    // 3. Obtener task_id â†’ project_id mapping
+    // 3. Obtener task_id → project_id mapping
 
     final Set<String> taskIds = <String>{};
 

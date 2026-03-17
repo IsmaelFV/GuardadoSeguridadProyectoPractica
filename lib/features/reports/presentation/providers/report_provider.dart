@@ -24,7 +24,7 @@ import '../../../auth/presentation/providers/tenant_provider.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de reportes.
+/// Instancia única del repositorio de reportes.
 
 final reportRepositoryProvider = Provider<ReportRepository>(
 

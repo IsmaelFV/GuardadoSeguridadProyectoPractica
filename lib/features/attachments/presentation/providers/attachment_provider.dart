@@ -26,7 +26,7 @@ import '../../../auth/presentation/providers/tenant_provider.dart';
 
 
 
-/// Instancia Ãºnica del repositorio de adjuntos.
+/// Instancia única del repositorio de adjuntos.
 
 final attachmentRepositoryProvider = Provider<AttachmentRepository>(
 

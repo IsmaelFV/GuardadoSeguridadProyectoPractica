@@ -22,7 +22,7 @@ import '../../data/models/notification.dart';
 
 /// Se integra en la barra superior del workspace ([_TopBar]).
 
-/// Muestra un overlay con las Ãºltimas notificaciones al pulsar.
+/// Muestra un overlay con las últimas notificaciones al pulsar.
 
 class NotificationBell extends ConsumerStatefulWidget {
 

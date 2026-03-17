@@ -510,7 +510,7 @@ class _DateRangeFilter extends StatelessWidget {
 
     final String label = (from != null && to != null)
 
-        ? '${_fmt(from!)} â€“ ${_fmt(to!)}'
+        ? '${_fmt(from!)} – ${_fmt(to!)}'
 
         : 'Rango de fechas';
 

@@ -12,7 +12,7 @@ import '../../../../shared/services/base_repository.dart';
 
 class DashboardRepository extends BaseRepository {
 
-  /// Devuelve el nÃºmero total de proyectos del tenant.
+  /// Devuelve el número total de proyectos del tenant.
 
   Future<int> getTotalProjects(String tenantId) async {
 
@@ -32,7 +32,7 @@ class DashboardRepository extends BaseRepository {
 
 
 
-  /// Devuelve el nÃºmero total de tareas del tenant.
+  /// Devuelve el número total de tareas del tenant.
 
   Future<int> getTotalTasks(String tenantId) async {
 
@@ -52,7 +52,7 @@ class DashboardRepository extends BaseRepository {
 
 
 
-  /// Devuelve el nÃºmero de tareas completadas (status = 'done') del tenant.
+  /// Devuelve el número de tareas completadas (status = 'done') del tenant.
 
   Future<int> getCompletedTasks(String tenantId) async {
 
@@ -102,7 +102,7 @@ class DashboardRepository extends BaseRepository {
 
 
 
-  /// Devuelve los IDs Ãºnicos de usuarios que tienen al menos una entrada
+  /// Devuelve los IDs únicos de usuarios que tienen al menos una entrada
 
   /// de tiempo o tarea asignada en el tenant.
 
@@ -132,7 +132,7 @@ class DashboardRepository extends BaseRepository {
 
 
 
-  /// Devuelve las Ãºltimas entradas de tiempo del tenant para la sección
+  /// Devuelve las últimas entradas de tiempo del tenant para la sección
 
   /// de actividad reciente.
 
