@@ -167,7 +167,7 @@ class _DesktopBody extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         Text(
-                          'Gestin de\nproyectos\ncon IA',
+                          'Gestión de\nproyectos\ncon IA',
                           style: Theme.of(context)
                               .textTheme
                               .displayLarge
@@ -464,14 +464,14 @@ class _RolesGrid extends StatelessWidget {
       icon: Icons.admin_panel_settings_rounded,
       title: 'Admin de empresa',
       description:
-          'Gestin completa: usuarios, roles, facturacin, integraciones y configuracin del tenant.',
+          'Gestión completa: usuarios, roles, facturación, integraciones y configuración del tenant.',
       demoRole: DemoRole.admin,
     ),
     _RoleData(
       icon: Icons.engineering_rounded,
       title: 'Jefe de proyecto',
       description:
-          'Planificacin, hitos, asignacin de tareas, reportes y estimaciones con IA.',
+          'Planificación, hitos, asignación de tareas, reportes y estimaciones con IA.',
       demoRole: DemoRole.pm,
     ),
     _RoleData(
