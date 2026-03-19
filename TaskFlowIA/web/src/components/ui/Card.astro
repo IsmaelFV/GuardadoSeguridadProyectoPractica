@@ -1,0 +1,47 @@
+---
+interface Props {
+  href?: string;
+  class?: string;
+  hoverable?: boolean;
+}
+
+const {
+  href,
+  class: className,
+  hoverable = false,
+} = Astro.props;
+
+---
+
+{href ? (
+  <a href={href} class:list={['card', { 'card--hoverable': hoverable }, className]}>
+    <slot />
+  </a>
+) : (
+  <div class:list={['card', { 'card--hoverable': hoverable }, className]}>
+    <slot />
+  </div>
+)}
+
+<style>
+  .card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+  }
+
+  .card--hoverable {
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+    cursor: pointer;
+  }
+
+  .card--hoverable:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 4px 20px -4px color-mix(in srgb, var(--color-primary) 20%, transparent);
+    transform: translateY(-2px);
+  }
+</style>

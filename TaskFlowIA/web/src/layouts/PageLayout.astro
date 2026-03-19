@@ -1,0 +1,33 @@
+---
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+}
+
+const { title, description, image } = Astro.props;
+---
+
+<BaseLayout title={title} description={description} image={image}>
+  <article class="page-content">
+    <slot name="header" />
+    <div class="page-body">
+      <slot />
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .page-content {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding-inline: 1.5rem;
+    padding-block: 4rem;
+  }
+
+  .page-body {
+    margin-top: 2rem;
+  }
+</style>
