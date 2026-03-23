@@ -1,0 +1,37 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Política de Privacidad"
+  description="Cómo TaskFlowAI recopila, usa y protege tu información personal."
+>
+  <div class="page-content">
+    <header class="page-header">
+      <h1>Política de Privacidad</h1>
+      <p class="updated">Última actualización: próximamente</p>
+    </header>
+    <div class="prose">
+      <p>
+        Estamos elaborando nuestra política de privacidad. Vuelve pronto para
+        encontrar información detallada sobre cómo gestionamos tus datos.
+      </p>
+      <p>
+        Para cualquier consulta relacionada con privacidad, puedes escribirnos a
+        <a href="/contact">través de nuestro formulario de contacto</a>.
+      </p>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .page-content {
+    max-width: 55rem;
+    margin-inline: auto;
+    padding-inline: 1.5rem;
+    padding-block: 4rem;
+  }
+  .page-header { margin-bottom: 2.5rem; }
+  .page-header h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 800; }
+  .updated { font-size: 0.875rem; color: var(--color-text-muted); margin-top: 0.5rem; }
+</style>

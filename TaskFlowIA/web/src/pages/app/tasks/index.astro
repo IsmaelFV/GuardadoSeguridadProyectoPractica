@@ -1,0 +1,373 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { listTasks, VALID_STATUSES, VALID_PRIORITIES } from '@lib/repositories/taskRepository';
+import type { PaginatedTasks } from '@lib/repositories/taskRepository';
+import type { TaskStatus, TaskPriority } from '@lib/supabase/types';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+// ── Query params ──────────────────────────────────────────
+const url = new URL(Astro.request.url);
+const statusParam = url.searchParams.get('status') ?? '';
+const priorityParam = url.searchParams.get('priority') ?? '';
+const search = url.searchParams.get('q')?.trim() ?? '';
+const pageParam = parseInt(url.searchParams.get('page') ?? '1', 10);
+const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
+const pageSize = 20;
+
+const filters: { status?: TaskStatus; priority?: TaskPriority; search?: string } = {};
+if (VALID_STATUSES.includes(statusParam as TaskStatus)) filters.status = statusParam as TaskStatus;
+if (VALID_PRIORITIES.includes(priorityParam as TaskPriority)) filters.priority = priorityParam as TaskPriority;
+if (search) filters.search = search;
+
+// ── Data ──────────────────────────────────────────────────
+let result: PaginatedTasks = { data: [], total: 0, page, pageSize };
+let fetchError: string | null = null;
+
+try {
+  result = await listTasks(supabase, user.tenant_id, filters, { page, pageSize });
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar tareas.';
+}
+
+const totalPages = Math.ceil(result.total / pageSize);
+
+// ── Helpers ───────────────────────────────────────────────
+const statusLabels: Record<string, string> = {
+  todo: 'Pendiente',
+  in_progress: 'En progreso',
+  done: 'Hecha',
+  blocked: 'Bloqueada',
+  cancelled: 'Cancelada',
+};
+const statusColors: Record<string, string> = {
+  todo: '#94a3b8',
+  in_progress: '#3b82f6',
+  done: '#22c55e',
+  blocked: '#ef4444',
+  cancelled: '#6b7280',
+};
+const priorityLabels: Record<string, string> = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+  urgent: 'Urgente',
+};
+const priorityColors: Record<string, string> = {
+  low: '#94a3b8',
+  medium: '#3b82f6',
+  high: '#f59e0b',
+  urgent: '#ef4444',
+};
+
+function buildUrl(params: Record<string, string>): string {
+  const sp = new URLSearchParams();
+  const merged = { status: statusParam, priority: priorityParam, q: search, page: String(page), ...params };
+  for (const [k, v] of Object.entries(merged)) {
+    if (v) sp.set(k, v);
+  }
+  return `/app/tasks?${sp.toString()}`;
+}
+
+function formatDate(d: string | null): string {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+}
+---
+
+<BaseLayout title="Tareas">
+  <div class="page-wrapper">
+    <div class="page-header">
+      <h1 class="page-title">Tareas</h1>
+    </div>
+
+    {/* ── Filters ────────────────────────────────────────── */}
+    <form class="filters-bar" method="get" action="/app/tasks">
+      <input
+        type="search"
+        name="q"
+        value={search}
+        placeholder="Buscar tarea…"
+        class="search-input"
+      />
+      <select name="status" class="filter-select">
+        <option value="">Estado</option>
+        {VALID_STATUSES.map((s) => (
+          <option value={s} selected={filters.status === s}>{statusLabels[s]}</option>
+        ))}
+      </select>
+      <select name="priority" class="filter-select">
+        <option value="">Prioridad</option>
+        {VALID_PRIORITIES.map((p) => (
+          <option value={p} selected={filters.priority === p}>{priorityLabels[p]}</option>
+        ))}
+      </select>
+      <button type="submit" class="btn-secondary">Filtrar</button>
+      {(filters.status || filters.priority || search) && (
+        <a href="/app/tasks" class="clear-link">Limpiar</a>
+      )}
+    </form>
+
+    {/* ── Content ─────────────────────────────────────────── */}
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p>{fetchError}</p>
+        <a href="/app/tasks">Reintentar</a>
+      </div>
+    ) : result.data.length === 0 ? (
+      <div class="empty-state">
+        <p class="empty-title">No hay tareas</p>
+        <p class="empty-detail">
+          {search || filters.status || filters.priority
+            ? 'No se encontraron tareas con los filtros seleccionados.'
+            : 'Aún no hay tareas en tu organización.'}
+        </p>
+      </div>
+    ) : (
+      <>
+        <div class="task-table-wrap">
+          <table class="task-table">
+            <thead>
+              <tr>
+                <th>Tarea</th>
+                <th>Proyecto</th>
+                <th>Estado</th>
+                <th>Prioridad</th>
+                <th>Asignado</th>
+                <th>Vence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.data.map((t) => (
+                <tr>
+                  <td class="cell-title">{t.title}</td>
+                  <td>
+                    <a href={`/app/projects/${t.project_id}/tasks`} class="project-link">
+                      {t.project_name}
+                    </a>
+                  </td>
+                  <td>
+                    <span class="badge" style={`--badge-color:${statusColors[t.status]}`}>
+                      {statusLabels[t.status]}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="badge" style={`--badge-color:${priorityColors[t.priority]}`}>
+                      {priorityLabels[t.priority]}
+                    </span>
+                  </td>
+                  <td class="cell-assignee">{t.assignee_name ?? '—'}</td>
+                  <td class="cell-date">{formatDate(t.due_date)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* ── Pagination ──────────────────────────────────── */}
+        {totalPages > 1 && (
+          <nav class="pagination" aria-label="Paginación">
+            {page > 1 && (
+              <a href={buildUrl({ page: String(page - 1) })} class="page-link">← Anterior</a>
+            )}
+            <span class="page-info">Página {page} de {totalPages} ({result.total} tareas)</span>
+            {page < totalPages && (
+              <a href={buildUrl({ page: String(page + 1) })} class="page-link">Siguiente →</a>
+            )}
+          </nav>
+        )}
+      </>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .page-wrapper {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 0;
+  }
+
+  /* ── Filters ────────────────────────────────────────── */
+  .filters-bar {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+    align-items: center;
+  }
+  .search-input {
+    flex: 1 1 14rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  }
+  .filter-select {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+  .filter-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+  .clear-link {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+  .clear-link:hover { color: var(--color-primary); }
+
+  /* ── Table ──────────────────────────────────────────── */
+  .task-table-wrap {
+    overflow-x: auto;
+  }
+  .task-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .task-table th {
+    text-align: left;
+    padding: 0.625rem 0.75rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    color: var(--color-text-muted);
+    border-bottom: 2px solid var(--color-border);
+    white-space: nowrap;
+  }
+  .task-table td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: middle;
+  }
+  .task-table tbody tr:hover {
+    background: color-mix(in srgb, var(--color-primary) 4%, transparent);
+  }
+  .cell-title {
+    font-weight: 500;
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cell-assignee {
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+  .cell-date {
+    white-space: nowrap;
+    color: var(--color-text-muted);
+  }
+  .project-link {
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .project-link:hover { text-decoration: underline; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--badge-color) 12%, transparent);
+    color: var(--badge-color);
+    white-space: nowrap;
+  }
+
+  /* ── Pagination ─────────────────────────────────────── */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 1.25rem 0;
+  }
+  .page-link {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-primary);
+    text-decoration: none;
+  }
+  .page-link:hover { text-decoration: underline; }
+  .page-info {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  /* ── Shared ─────────────────────────────────────────── */
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--color-primary); }
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+  }
+  .empty-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  .empty-detail {
+    color: var(--color-text-muted);
+    margin-bottom: 1.5rem;
+  }
+  .error-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    color: #991b1b;
+  }
+  .error-banner a {
+    font-weight: 600;
+    color: var(--color-primary);
+    margin-left: 0.5rem;
+  }
+</style>

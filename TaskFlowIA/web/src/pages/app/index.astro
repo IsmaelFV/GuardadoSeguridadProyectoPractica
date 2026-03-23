@@ -1,0 +1,214 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import StatCard from '@components/dashboard/StatCard.astro';
+import TaskSummary from '@components/dashboard/TaskSummary.astro';
+import ActivityFeed from '@components/dashboard/ActivityFeed.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import {
+  getDashboardStats,
+  getTaskBreakdown,
+  getRecentActivity,
+} from '@lib/repositories/dashboardRepository';
+import type { DashboardStats, TaskBreakdown, RecentActivityItem } from '@lib/repositories/dashboardRepository';
+
+// ── Auth check ────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+
+if (!user) {
+  return Astro.redirect('/auth/login');
+}
+
+const tenantId = user.tenant_id;
+
+// ── Icons (Lucide-style SVG paths) ────────────────────────
+const iconProjects = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+const iconTasks = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+const iconTime = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+const iconMembers = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+
+// ── Data fetching ─────────────────────────────────────────
+let stats: DashboardStats | null = null;
+let breakdown: TaskBreakdown | null = null;
+let activity: RecentActivityItem[] = [];
+let fetchError: string | null = null;
+
+try {
+  [stats, breakdown, activity] = await Promise.all([
+    getDashboardStats(supabase, tenantId),
+    getTaskBreakdown(supabase, tenantId),
+    getRecentActivity(supabase, tenantId, 10),
+  ]);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar datos del dashboard.';
+}
+
+function formatMinutes(m: number): string {
+  if (m === 0) return '0h';
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  if (h === 0) return `${rem}m`;
+  if (rem === 0) return `${h}h`;
+  return `${h}h ${rem}m`;
+}
+---
+
+<BaseLayout title="Dashboard">
+  <div class="dashboard-wrapper">
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p class="error-title">Error al cargar el dashboard</p>
+        <p class="error-detail">{fetchError}</p>
+        <a href="/app" class="error-retry">Reintentar</a>
+      </div>
+    ) : stats ? (
+      <div class="dashboard">
+        <h1 class="dashboard-title">
+          Hola, {user.name?.split(' ')[0] ?? 'Usuario'}
+        </h1>
+
+        <!-- Stat cards grid -->
+        <div class="stat-grid">
+          <StatCard
+            label="Proyectos activos"
+            value={stats.activeProjects}
+            icon={iconProjects}
+            href="/app/projects"
+          />
+          <StatCard
+            label="Tareas totales"
+            value={stats.totalTasks}
+            icon={iconTasks}
+            href="/app/tasks"
+          />
+          <StatCard
+            label="Completadas"
+            value={stats.completedTasks}
+            icon={iconTasks}
+          />
+          <StatCard
+            label="Tiempo registrado"
+            value={formatMinutes(stats.trackedMinutes)}
+            icon={iconTime}
+            href="/app/time"
+          />
+          <StatCard
+            label="Miembros activos"
+            value={stats.activeMembers}
+            icon={iconMembers}
+            href="/app/members"
+          />
+          <StatCard
+            label="Total proyectos"
+            value={stats.totalProjects}
+            icon={iconProjects}
+          />
+        </div>
+
+        <!-- Two-column lower section -->
+        <div class="dashboard-columns">
+          <div class="dashboard-col">
+            {breakdown && (
+              <div class="dashboard-panel">
+                <TaskSummary
+                  todo={breakdown.todo}
+                  inProgress={breakdown.in_progress}
+                  done={breakdown.done}
+                  blocked={breakdown.blocked}
+                />
+              </div>
+            )}
+          </div>
+          <div class="dashboard-col">
+            <div class="dashboard-panel">
+              <ActivityFeed items={activity} />
+            </div>
+          </div>
+        </div>
+      </div>
+    ) : null}
+  </div>
+</BaseLayout>
+
+<style>
+  .dashboard-wrapper {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+
+  .dashboard-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 1.5rem;
+    color: var(--color-text);
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .dashboard-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (max-width: 768px) {
+    .dashboard-columns {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .dashboard-panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+  }
+
+  /* Error banner */
+  .error-banner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3rem 1.5rem;
+    min-height: 40vh;
+    gap: 0.5rem;
+  }
+
+  .error-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .error-detail {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    max-width: 24rem;
+  }
+
+  .error-retry {
+    margin-top: 0.75rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-primary);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .error-retry:hover {
+    background: var(--color-surface);
+    border-color: var(--color-primary);
+  }
+</style>

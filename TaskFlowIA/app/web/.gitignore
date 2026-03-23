@@ -1,0 +1,15 @@
+# Dependencias
+node_modules/
+
+# Build
+dist/
+.astro/
+
+# Entorno
+.env
+.env.local
+.env.*.local
+
+# Editor
+.DS_Store
+Thumbs.db

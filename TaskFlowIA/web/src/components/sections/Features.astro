@@ -1,0 +1,136 @@
+---
+import Card from '@components/ui/Card.astro';
+
+interface Feature {
+  icon: string;
+  title: string;
+  description: string;
+}
+
+interface Props {
+  title?: string;
+  subtitle?: string;
+  features?: Feature[];
+}
+
+const {
+  title = 'Todo lo que necesitas',
+  subtitle = 'Herramientas pensadas para equipos que quieren moverse rápido sin perder el control.',
+  features = [
+    {
+      icon: '⚡',
+      title: 'Rendimiento real',
+      description: 'Interfaz instantánea sin esperas. Cada acción responde al momento.',
+    },
+    {
+      icon: '🔐',
+      title: 'Seguridad primero',
+      description: 'Cifrado de extremo a extremo y control de acceso granular por rol.',
+    },
+    {
+      icon: '🔗',
+      title: 'Integraciones',
+      description: 'Conecta con las herramientas que ya usas: Slack, GitHub, Google y más.',
+    },
+    {
+      icon: '📊',
+      title: 'Analítica avanzada',
+      description: 'Dashboards en tiempo real para tomar decisiones basadas en datos.',
+    },
+    {
+      icon: '🤖',
+      title: 'IA integrada',
+      description: 'Asistente inteligente que aprende de tu flujo de trabajo y lo optimiza.',
+    },
+    {
+      icon: '📱',
+      title: 'App móvil',
+      description: 'Disponible en iOS y Android para gestionar tu hub desde cualquier lugar.',
+    },
+  ],
+} = Astro.props;
+---
+
+<section class="features" aria-labelledby="features-title">
+  <div class="features-inner">
+    <header class="features-header">
+      <h2 id="features-title" class="features-title">{title}</h2>
+      <p class="features-subtitle">{subtitle}</p>
+    </header>
+
+    <ul class="features-grid" role="list">
+      {features.map(({ icon, title: featureTitle, description }) => (
+        <li>
+          <Card>
+            <div class="feature-icon" aria-hidden="true">{icon}</div>
+            <h3 class="feature-title">{featureTitle}</h3>
+            <p class="feature-description">{description}</p>
+          </Card>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .features {
+    padding-block: 5rem;
+    padding-inline: 1.5rem;
+    background-color: var(--color-surface);
+  }
+
+  .features-inner {
+    max-width: 75rem;
+    margin-inline: auto;
+  }
+
+  .features-header {
+    text-align: center;
+    max-width: 44rem;
+    margin-inline: auto;
+    margin-bottom: 3rem;
+  }
+
+  .features-title {
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 0;
+  }
+
+  .features-subtitle {
+    margin-top: 1rem;
+    color: var(--color-text-muted);
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 1.25rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .feature-icon {
+    font-size: 2rem;
+    line-height: 1;
+    margin-bottom: 1rem;
+  }
+
+  .feature-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0 0 0.5rem;
+  }
+
+  .feature-description {
+    font-size: 0.9375rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,398 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { getProject } from '@lib/repositories/projectRepository';
+import { getMembersWithUsers } from '@lib/repositories/projectMembersRepository';
+import type { Project } from '@lib/supabase/types';
+import type { MemberWithUser } from '@lib/repositories/projectMembersRepository';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+// ── Load project ──────────────────────────────────────────
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/app/projects');
+
+let project: Project | null = null;
+let members: MemberWithUser[] = [];
+let taskCount = 0;
+let fetchError: string | null = null;
+
+try {
+  project = await getProject(supabase, user.tenant_id, id);
+  if (project) {
+    const [m, t] = await Promise.all([
+      getMembersWithUsers(supabase, user.tenant_id, id),
+      supabase
+        .from('tasks')
+        .select('id', { count: 'exact', head: true })
+        .eq('project_id', id)
+        .eq('tenant_id', user.tenant_id),
+    ]);
+    members = m;
+    taskCount = t.count ?? 0;
+  }
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar el proyecto.';
+}
+
+if (!project && !fetchError) {
+  return Astro.redirect('/app/projects');
+}
+
+const statusLabels: Record<string, string> = {
+  active: 'Activo',
+  paused: 'Pausado',
+  completed: 'Completado',
+  archived: 'Archivado',
+};
+
+const statusColors: Record<string, string> = {
+  active: '#22c55e',
+  paused: '#f59e0b',
+  completed: '#6366f1',
+  archived: '#94a3b8',
+};
+
+const roleLabels: Record<string, string> = {
+  owner: 'Propietario',
+  manager: 'Gestor',
+  member: 'Miembro',
+  viewer: 'Observador',
+};
+
+function formatDate(d: string | null): string {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+---
+
+<BaseLayout title={project ? project.name : 'Proyecto no encontrado'}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Navegación">
+      <a href="/app/projects">← Proyectos</a>
+    </nav>
+
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p>{fetchError}</p>
+        <a href="/app/projects">Volver</a>
+      </div>
+    ) : project ? (
+      <>
+        {/* ── Header ─────────────────────────────────────── */}
+        <div class="detail-header">
+          <div class="header-left">
+            <div class="status-badge" style={`--badge-color:${statusColors[project.status]}`}>
+              <span class="status-dot" />
+              {statusLabels[project.status]}
+            </div>
+            <h1 class="page-title">{project.name}</h1>
+            {project.client_name && <p class="client-name">{project.client_name}</p>}
+          </div>
+          <div class="header-actions">
+            <a href={`/app/projects/${project.id}/members`} class="btn-secondary">Gestionar miembros</a>
+            <a href={`/app/projects/${project.id}/edit`} class="btn-primary">Editar</a>
+          </div>
+        </div>
+
+        {/* ── Tabs ───────────────────────────────────────── */}
+        <nav class="detail-tabs" aria-label="Secciones del proyecto">
+          <a href={`/app/projects/${project.id}`} class="tab active">Detalle</a>
+          <a href={`/app/projects/${project.id}/tasks`} class="tab">Tareas</a>
+          <a href={`/app/projects/${project.id}/members`} class="tab">Miembros</a>
+          <a href={`/app/projects/${project.id}/edit`} class="tab">Editar</a>
+        </nav>
+
+        {/* ── Info cards ─────────────────────────────────── */}
+        <div class="info-grid">
+          <div class="info-card">
+            <span class="info-label">Fecha inicio</span>
+            <span class="info-value">{formatDate(project.start_date)}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Fecha estimada fin</span>
+            <span class="info-value">{formatDate(project.end_date_est)}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Horas presupuesto</span>
+            <span class="info-value">{project.budget_hours != null ? `${project.budget_hours}h` : '—'}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Tareas</span>
+            <span class="info-value">{taskCount}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Miembros</span>
+            <span class="info-value">{members.length}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Creado</span>
+            <span class="info-value">{formatDate(project.created_at)}</span>
+          </div>
+        </div>
+
+        {/* ── Members list ───────────────────────────────── */}
+        <section class="section">
+          <div class="section-header">
+            <h2 class="section-title">Equipo del proyecto</h2>
+            <a href={`/app/projects/${project.id}/members`} class="section-link">Ver todos →</a>
+          </div>
+
+          {members.length === 0 ? (
+            <p class="empty-hint">No hay miembros asignados.</p>
+          ) : (
+            <div class="member-list">
+              {members.map((m) => (
+                <div class="member-row">
+                  <div class="member-avatar">{m.user_name.charAt(0).toUpperCase()}</div>
+                  <div class="member-info">
+                    <span class="member-name">{m.user_name}</span>
+                    <span class="member-email">{m.user_email}</span>
+                  </div>
+                  <span class="role-badge">{roleLabels[m.project_role] ?? m.project_role}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </>
+    ) : null}
+  </div>
+</BaseLayout>
+
+<style>
+  .page-wrapper {
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .breadcrumb { margin-bottom: 1rem; }
+  .breadcrumb a {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+  .breadcrumb a:hover { color: var(--color-primary); }
+
+  /* ── Header ─────────────────────────────────────────── */
+  .detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  .header-left { flex: 1 1 0; min-width: 0; }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0.25rem 0 0;
+    line-height: 1.3;
+  }
+  .client-name {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    margin: 0.25rem 0 0;
+  }
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--badge-color);
+  }
+  .status-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--badge-color);
+  }
+  .header-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  /* ── Tabs ───────────────────────────────────────────── */
+  .detail-tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 1.5rem;
+  }
+  .tab {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--color-text); }
+  .tab.active {
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+  }
+
+  /* ── Info grid ──────────────────────────────────────── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .info-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+  }
+  .info-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+  }
+  .info-value {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  /* ── Section ────────────────────────────────────────── */
+  .section { margin-bottom: 2rem; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+  }
+  .section-link {
+    font-size: 0.8125rem;
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .section-link:hover { text-decoration: underline; }
+
+  /* ── Member list ────────────────────────────────────── */
+  .member-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .member-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+  .member-avatar {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .member-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .member-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .member-email {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+  .role-badge {
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    color: var(--color-primary);
+    flex-shrink: 0;
+  }
+
+  /* ── Shared ─────────────────────────────────────────── */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--color-primary);
+    border: none;
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--color-primary-dark); }
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--color-primary); }
+
+  .empty-hint {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+  .error-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    color: #991b1b;
+  }
+  .error-banner a {
+    font-weight: 600;
+    color: var(--color-primary);
+    margin-left: 0.5rem;
+  }
+</style>
