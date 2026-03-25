@@ -1,0 +1,173 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { userIsAdminOrJefe } from '@lib/repositories/timeRepository';
+import { getInvoiceDetail } from '@lib/repositories/billingRepository';
+import type { InvoiceDetail } from '@lib/repositories/billingRepository';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+const isAdmin = await userIsAdminOrJefe(supabase, user.tenant_id, user.id);
+if (!isAdmin) return Astro.redirect('/app');
+
+// ── Load invoice ──────────────────────────────────────────
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/app/invoices');
+
+let invoice: InvoiceDetail | null = null;
+let fetchError: string | null = null;
+
+try {
+  invoice = await getInvoiceDetail(supabase, user.tenant_id, id);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar la factura.';
+}
+
+if (!invoice && !fetchError) return Astro.redirect('/app/invoices');
+
+function fmtDate(d: string) {
+  return new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {
+    day: '2-digit', month: 'short', year: 'numeric',
+  });
+}
+
+function fmtCurrency(n: number) {
+  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+}
+
+function fmtHours(minutes: number) {
+  return (minutes / 60).toFixed(2) + 'h';
+}
+
+const ref = invoice ? invoice.id.slice(0, 8).toUpperCase() : '';
+---
+
+<AppLayout title={invoice ? `Factura ${ref}` : 'Factura'} userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Navegación">
+      <a href="/app/invoices">← Facturación</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>{ref}</span>
+    </nav>
+
+    {fetchError && (
+      <div class="alert alert-error" role="alert">{fetchError}</div>
+    )}
+
+    {invoice && (
+      <>
+        <header class="page-header">
+          <div class="page-header-row">
+            <h1 class="page-title">Factura {ref}</h1>
+            <a href={`/api/invoices/download?id=${invoice.id}`} target="_blank" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Descargar / Imprimir
+            </a>
+          </div>
+        </header>
+
+        <div class="info-grid">
+          <div class="info-card">
+            <span class="info-label">Cliente</span>
+            <span class="info-value">{invoice.customer}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Proyecto</span>
+            <span class="info-value">{invoice.project_name}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Período</span>
+            <span class="info-value">{fmtDate(invoice.period_start)} — {fmtDate(invoice.period_end)}</span>
+          </div>
+          <div class="info-card highlight">
+            <span class="info-label">Total</span>
+            <span class="info-value">{fmtCurrency(Number(invoice.total_amount))}</span>
+          </div>
+        </div>
+
+        <section class="lines-section">
+          <h2 class="section-title">Detalle de líneas</h2>
+
+          {invoice.lines.length === 0 ? (
+            <p class="empty-msg">No hay líneas registradas.</p>
+          ) : (
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tarea</th>
+                    <th class="num">Horas</th>
+                    <th class="num">Tarifa/h</th>
+                    <th class="num">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoice.lines.map((line) => (
+                    <tr>
+                      <td>{line.task_title}</td>
+                      <td class="num">{fmtHours(line.minutes)}</td>
+                      <td class="num">{fmtCurrency(line.rate)}</td>
+                      <td class="num">{fmtCurrency(line.amount)}</td>
+                    </tr>
+                  ))}
+                  <tr class="total-row">
+                    <td colspan="3">Total</td>
+                    <td class="num">{fmtCurrency(Number(invoice.total_amount))}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </>
+    )}
+  </div>
+</AppLayout>
+
+<style>
+  .page-wrapper { max-width: 960px; margin: 0 auto; padding: 2rem 1rem; }
+  .breadcrumb { font-size: 0.875rem; color: var(--color-text-muted); margin-bottom: 1rem; display: flex; gap: 0.375rem; align-items: center; }
+  .breadcrumb a { color: var(--color-primary); text-decoration: none; }
+  .breadcrumb a:hover { text-decoration: underline; }
+  .breadcrumb-sep { opacity: 0.4; }
+
+  .page-header { margin-bottom: 1.5rem; }
+  .page-header-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+  .page-title { font-size: 1.5rem; font-weight: 700; color: var(--color-text); }
+
+  .btn { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.5rem 1rem; border-radius: 0.375rem; font-size: 0.875rem; font-weight: 500; text-decoration: none; cursor: pointer; border: none; }
+  .btn-primary { background: var(--color-primary); color: #fff; }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-icon { flex-shrink: 0; }
+
+  .alert { padding: 0.75rem 1rem; border-radius: 0.375rem; font-size: 0.875rem; margin-bottom: 1rem; }
+  .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+  .info-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 0.5rem; padding: 1rem 1.25rem; }
+  .info-card.highlight { border-color: var(--color-primary); }
+  .info-label { display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); margin-bottom: 0.25rem; }
+  .info-value { font-size: 1rem; font-weight: 600; color: var(--color-text); }
+  .info-card.highlight .info-value { color: var(--color-primary); font-size: 1.25rem; }
+
+  .lines-section { margin-top: 0.5rem; }
+  .section-title { font-size: 1rem; font-weight: 600; color: var(--color-text); margin-bottom: 0.75rem; }
+  .empty-msg { color: var(--color-text-muted); font-size: 0.875rem; }
+
+  .table-wrap { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 0.5rem; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  .data-table th { text-align: left; padding: 0.625rem 0.75rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); }
+  .data-table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--color-border); color: var(--color-text); }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .total-row td { font-weight: 700; border-top: 2px solid var(--color-text); font-size: 0.9375rem; }
+</style>

@@ -1,0 +1,401 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import {
+  listProjectRepos,
+  canManageIntegrations,
+  PROVIDER_LABELS,
+  type RepoWithEvents,
+} from '@lib/repositories/integrationRepository';
+import type { Project } from '@lib/supabase/types';
+
+// ── Params ────────────────────────────────────────────────
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/app/projects');
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+// ── Project lookup ────────────────────────────────────────
+const { data: project, error: projErr } = await supabase
+  .from('projects')
+  .select('*')
+  .eq('id', id)
+  .eq('tenant_id', user.tenant_id)
+  .single() as unknown as { data: Project | null; error: { message: string } | null };
+
+if (projErr || !project) return Astro.redirect('/app/projects');
+
+const canManage = await canManageIntegrations(supabase, user.tenant_id, user.id);
+
+// ── Data ──────────────────────────────────────────────────
+let repos: RepoWithEvents[] = [];
+let fetchError: string | null = null;
+
+try {
+  repos = await listProjectRepos(supabase, project.id);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar repositorios.';
+}
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'hace un momento';
+  if (mins < 60) return `hace ${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `hace ${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  return `hace ${days}d`;
+}
+---
+
+<AppLayout title={`Integraciones — ${project.name}`} userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Migas de pan">
+      <a href="/app">Dashboard</a>
+      <span aria-hidden="true">/</span>
+      <a href="/app/projects">Proyectos</a>
+      <span aria-hidden="true">/</span>
+      <a href={`/app/projects/${project.id}`}>{project.name}</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Integraciones</span>
+    </nav>
+
+    <div class="page-header">
+      <h1 class="page-title">Repositorios vinculados</h1>
+      {canManage && (
+        <button class="btn-primary" id="btn-connect" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Vincular repositorio
+        </button>
+      )}
+    </div>
+
+    {fetchError && (
+      <div class="alert alert-danger" role="alert">{fetchError}</div>
+    )}
+
+    <!-- ── Connect dialog ────────────────────────────────── -->
+    {canManage && (
+      <div class="dialog-backdrop" id="connect-backdrop" hidden>
+        <div class="dialog" role="dialog" aria-label="Vincular repositorio">
+          <h2>Vincular repositorio</h2>
+          <form id="form-connect" novalidate>
+            <div class="form-group">
+              <label for="repo-provider">Proveedor</label>
+              <select id="repo-provider" name="provider" required>
+                <option value="github">GitHub</option>
+                <option value="gitlab">GitLab</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="repo-name">Nombre del repositorio</label>
+              <input type="text" id="repo-name" name="repoName" placeholder="org/repo" required maxlength="200" />
+            </div>
+            <div class="form-group">
+              <label for="repo-url">URL del repositorio</label>
+              <input type="url" id="repo-url" name="repoUrl" placeholder="https://github.com/org/repo" required maxlength="500" />
+            </div>
+            <div class="form-group">
+              <label for="repo-external-id">ID externo</label>
+              <input type="text" id="repo-external-id" name="externalId"
+                     placeholder="ID numérico del proveedor" required maxlength="200" />
+              <small class="form-hint">En GitHub: Settings → Repo ID. En GitLab: Project ID.</small>
+            </div>
+            <div class="dialog-actions">
+              <button type="button" class="btn-secondary" id="btn-cancel">Cancelar</button>
+              <button type="submit" class="btn-primary" id="btn-submit-connect">Vincular</button>
+            </div>
+            <p class="form-error" id="connect-error" role="alert" hidden></p>
+          </form>
+        </div>
+      </div>
+    )}
+
+    <!-- ── Repos list ────────────────────────────────────── -->
+    {repos.length === 0 && !fetchError && (
+      <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="16 18 22 12 16 6"/>
+          <polyline points="8 6 2 12 8 18"/>
+        </svg>
+        <p>No hay repositorios vinculados a este proyecto.</p>
+        {canManage && <p class="empty-hint">Haz clic en "Vincular repositorio" para empezar.</p>}
+      </div>
+    )}
+
+    {repos.length > 0 && (
+      <div class="repo-list">
+        {repos.map((repo) => (
+          <article class="repo-card" data-repo-id={repo.id}>
+            <div class="repo-main">
+              <div class="repo-provider-badge" data-provider={repo.provider}>
+                {repo.provider === 'github' ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M22.65 14.39L12 22.13 1.35 14.39a.84.84 0 0 1-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 0 1 4.82 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0 1 18.6 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.51L23 13.45a.84.84 0 0 1-.35.94z"/>
+                  </svg>
+                )}
+              </div>
+              <div class="repo-details">
+                <h3 class="repo-name">
+                  {repo.url ? (
+                    <a href={repo.url} target="_blank" rel="noopener noreferrer">{repo.name}</a>
+                  ) : repo.name}
+                </h3>
+                <div class="repo-meta">
+                  <span class="meta-tag">{PROVIDER_LABELS[repo.provider as keyof typeof PROVIDER_LABELS] ?? repo.provider}</span>
+                  <span class="meta-sep">·</span>
+                  <span>{repo.eventCount} evento{repo.eventCount !== 1 ? 's' : ''}</span>
+                </div>
+              </div>
+              {canManage && (
+                <button class="btn-sm btn-danger btn-disconnect" data-repo-id={repo.id} type="button"
+                        title="Desvincular repositorio">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            {/* Last webhook event */}
+            {repo.lastEvent ? (
+              <div class="last-event">
+                <span class="event-type">{repo.lastEvent.event_type}</span>
+                <span class="event-time">{timeAgo(repo.lastEvent.received_at)}</span>
+              </div>
+            ) : (
+              <div class="last-event no-events">
+                <span>Sin eventos recibidos</span>
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+    )}
+  </div>
+</AppLayout>
+
+<!-- ── Client JS ─────────────────────────────────────────── -->
+<script define:vars={{ projectId: project.id }}>
+  /* ── Dialog ─────────────────────────────────────────── */
+  const backdrop = document.getElementById('connect-backdrop');
+  const btnOpen = document.getElementById('btn-connect');
+  const btnCancel = document.getElementById('btn-cancel');
+
+  function openDialog() { backdrop?.removeAttribute('hidden'); }
+  function closeDialog() { backdrop?.setAttribute('hidden', ''); }
+
+  btnOpen?.addEventListener('click', openDialog);
+  btnCancel?.addEventListener('click', closeDialog);
+  backdrop?.addEventListener('click', (e) => { if (e.target === backdrop) closeDialog(); });
+
+  /* ── Connect form ───────────────────────────────────── */
+  const formConnect = document.getElementById('form-connect');
+  const connectError = document.getElementById('connect-error');
+
+  formConnect?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-submit-connect');
+    btn.disabled = true;
+    btn.textContent = 'Vinculando…';
+    connectError?.setAttribute('hidden', '');
+
+    const provider = document.getElementById('repo-provider').value;
+    const repoName = document.getElementById('repo-name').value.trim();
+    const repoUrl = document.getElementById('repo-url').value.trim();
+    const externalId = document.getElementById('repo-external-id').value.trim();
+
+    try {
+      const res = await fetch('/api/integrations/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, provider, repoName, repoUrl, externalId }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        location.reload();
+      } else {
+        connectError.textContent = data.error ?? 'Error al vincular';
+        connectError.removeAttribute('hidden');
+      }
+    } catch {
+      connectError.textContent = 'Error de conexión';
+      connectError.removeAttribute('hidden');
+    }
+    btn.disabled = false;
+    btn.textContent = 'Vincular';
+  });
+
+  /* ── Disconnect buttons ─────────────────────────────── */
+  document.querySelectorAll('.btn-disconnect').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const repoId = btn.dataset.repoId;
+      if (!confirm('¿Desvincular este repositorio? Se perderán los eventos asociados.')) return;
+
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/integrations/disconnect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repoId }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          btn.closest('.repo-card')?.remove();
+        } else {
+          alert(data.error ?? 'Error al desvincular');
+        }
+      } catch {
+        alert('Error de conexión');
+      }
+      btn.disabled = false;
+    });
+  });
+</script>
+
+<style>
+  .page-wrapper { max-width: 56rem; margin-inline: auto; padding: 2rem 1.5rem 4rem; }
+
+  .breadcrumb { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--color-text-muted); margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .breadcrumb a { color: var(--color-primary); text-decoration: none; }
+  .breadcrumb a:hover { text-decoration: underline; }
+
+  .page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
+  .page-title { font-size: 1.5rem; font-weight: 700; color: var(--color-text); }
+
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.625rem 1.25rem; background: var(--color-primary); color: white;
+    border: none; border-radius: var(--radius-md, 0.5rem);
+    font-size: 0.9375rem; font-weight: 600; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-secondary {
+    padding: 0.625rem 1.25rem; background: var(--color-surface); color: var(--color-text);
+    border: 1px solid var(--color-border); border-radius: var(--radius-md, 0.5rem);
+    font-size: 0.9375rem; font-weight: 500; cursor: pointer;
+  }
+  .btn-sm {
+    padding: 0.35rem 0.5rem; font-size: 0.8125rem; border-radius: var(--radius-md, 0.5rem);
+    cursor: pointer; border: 1px solid var(--color-border); background: var(--color-bg);
+    color: var(--color-text); transition: background-color 0.15s;
+  }
+  .btn-danger { color: var(--color-danger, #ef4444); border-color: color-mix(in srgb, var(--color-danger, #ef4444) 30%, transparent); }
+  .btn-danger:hover { background: color-mix(in srgb, var(--color-danger, #ef4444) 8%, transparent); }
+
+  /* ── Empty state ─────────────────────────────────────── */
+  .empty-state {
+    text-align: center; padding: 3rem 1.5rem; color: var(--color-text-muted);
+    border: 2px dashed var(--color-border); border-radius: var(--radius-lg, 0.75rem);
+  }
+  .empty-state svg { margin: 0 auto 0.75rem; opacity: 0.4; }
+  .empty-state p { margin: 0; font-size: 0.9375rem; }
+  .empty-hint { margin-top: 0.5rem !important; font-size: 0.8125rem !important; }
+
+  /* ── Repo list ───────────────────────────────────────── */
+  .repo-list { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .repo-card {
+    border: 1px solid var(--color-border); border-radius: var(--radius-md, 0.5rem);
+    background: var(--color-surface); overflow: hidden; transition: box-shadow 0.15s;
+  }
+  .repo-card:hover { box-shadow: 0 1px 6px rgba(0,0,0,0.05); }
+
+  .repo-main {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .repo-provider-badge {
+    width: 2.25rem; height: 2.25rem; display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-md, 0.5rem); flex-shrink: 0;
+  }
+  .repo-provider-badge[data-provider="github"] { background: #24292e; color: white; }
+  .repo-provider-badge[data-provider="gitlab"] { background: #fc6d26; color: white; }
+
+  .repo-details { flex: 1; min-width: 0; }
+  .repo-name { font-size: 0.9375rem; font-weight: 600; margin: 0; }
+  .repo-name a { color: var(--color-primary); text-decoration: none; }
+  .repo-name a:hover { text-decoration: underline; }
+
+  .repo-meta {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.8125rem; color: var(--color-text-muted); margin-top: 0.125rem;
+  }
+  .meta-tag {
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+    color: var(--color-primary); padding: 0.1rem 0.4rem; border-radius: 4px;
+    font-size: 0.75rem; font-weight: 600;
+  }
+  .meta-sep { opacity: 0.4; }
+
+  .last-event {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    padding: 0.625rem 1.25rem; background: color-mix(in srgb, var(--color-surface) 50%, var(--color-bg));
+    border-top: 1px solid var(--color-border); font-size: 0.8125rem;
+  }
+  .last-event.no-events { color: var(--color-text-muted); font-style: italic; }
+  .event-type {
+    background: color-mix(in srgb, var(--color-text-muted) 10%, transparent);
+    padding: 0.15rem 0.5rem; border-radius: 4px; font-family: monospace; font-size: 0.75rem;
+  }
+  .event-time { color: var(--color-text-muted); }
+
+  /* ── Dialog ──────────────────────────────────────────── */
+  .dialog-backdrop {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+  }
+  .dialog {
+    background: var(--color-bg); border-radius: var(--radius-lg, 0.75rem);
+    padding: 1.5rem; width: 100%; max-width: 28rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  }
+  .dialog h2 { font-size: 1.125rem; font-weight: 700; margin: 0 0 1.25rem; }
+
+  .form-group { display: flex; flex-direction: column; gap: 0.375rem; margin-bottom: 1rem; }
+  .form-group label { font-size: 0.875rem; font-weight: 600; color: var(--color-text); }
+  .form-group input,
+  .form-group select {
+    padding: 0.625rem 0.875rem; font-size: 0.9375rem;
+    border: 1px solid var(--color-border); border-radius: var(--radius-md, 0.5rem);
+    background: var(--color-surface); color: var(--color-text); transition: border-color 0.15s;
+  }
+  .form-group input:focus,
+  .form-group select:focus {
+    outline: none; border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 15%, transparent);
+  }
+  .form-hint { font-size: 0.8125rem; color: var(--color-text-muted); }
+
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 0.5rem; }
+
+  .form-error { color: var(--color-danger, #ef4444); font-size: 0.8125rem; margin-top: 0.5rem; }
+
+  .alert { padding: 0.75rem 1rem; border-radius: var(--radius-md, 0.5rem); margin-bottom: 1.5rem; font-size: 0.875rem; }
+  .alert-danger { background: color-mix(in srgb, var(--color-danger, #ef4444) 10%, transparent); color: var(--color-danger, #ef4444); border: 1px solid color-mix(in srgb, var(--color-danger, #ef4444) 25%, transparent); }
+
+  @media (max-width: 640px) {
+    .repo-main { flex-wrap: wrap; }
+    .dialog { max-width: 100%; }
+  }
+</style>

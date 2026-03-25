@@ -1,0 +1,667 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import TaskComments from '@components/comments/TaskComments.astro';
+import TaskAttachments from '@components/attachments/TaskAttachments.astro';
+import TimerWidget from '@components/time/TimerWidget.astro';
+import AiActionButton from '@components/ai/AiActionButton.astro';
+import AiResultPanel from '@components/ai/AiResultPanel.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { getTask, VALID_STATUSES, VALID_PRIORITIES } from '@lib/repositories/taskRepository';
+import { listComments } from '@lib/repositories/commentRepository';
+import { listAttachments } from '@lib/repositories/attachmentRepository';
+import { getActiveTimer, listTimeEntries, getTaskTotalMinutes } from '@lib/repositories/timeRepository';
+import type { CommentWithUser } from '@lib/repositories/commentRepository';
+import type { AttachmentWithUser } from '@lib/repositories/attachmentRepository';
+import type { TimeEntryWithUser } from '@lib/repositories/timeRepository';
+import type { Task, Timer } from '@lib/supabase/types';
+import { canCreateTasks, canLogTime, type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+const role = (user.role ?? 'miembro') as TenantRole;
+const canEdit = canCreateTasks(role);
+const showTimer = canLogTime(role);
+
+// ── Load task ─────────────────────────────────────────────
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/app/tasks');
+
+let task: Task | null = null;
+let fetchError: string | null = null;
+
+try {
+  task = await getTask(supabase, user.tenant_id, id);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar la tarea.';
+}
+
+if (!task && !fetchError) {
+  return new Response(null, { status: 404, statusText: 'No encontrada' });
+}
+
+// ── Enrich: project name, assignee name, project members, comments ──
+let projectName = 'Desconocido';
+let assigneeName: string | null = null;
+let projectMembers: { id: string; name: string }[] = [];
+let comments: CommentWithUser[] = [];
+let attachments: AttachmentWithUser[] = [];
+let activeTimer: Timer | null = null;
+let timeEntries: TimeEntryWithUser[] = [];
+let trackedMinutes = 0;
+
+if (task) {
+  const [projRes, membersRes, assigneeRes] = await Promise.all([
+    supabase
+      .from('projects')
+      .select('name')
+      .eq('id', task.project_id)
+      .single() as unknown as { data: { name: string } | null },
+    supabase
+      .from('project_members')
+      .select('user_id')
+      .eq('project_id', task.project_id)
+      .eq('tenant_id', user.tenant_id) as unknown as { data: { user_id: string }[] | null },
+    task.assignee_id
+      ? supabase
+          .from('users')
+          .select('name')
+          .eq('id', task.assignee_id)
+          .single() as unknown as { data: { name: string } | null }
+      : Promise.resolve({ data: null }),
+  ]);
+
+  projectName = projRes.data?.name ?? 'Desconocido';
+  assigneeName = assigneeRes.data?.name ?? null;
+
+  // Fetch user names for project members (for the assignee dropdown)
+  const memberIds = (membersRes.data ?? []).map((m) => m.user_id);
+  if (memberIds.length > 0) {
+    const { data: users } = await supabase
+      .from('users')
+      .select('id, name')
+      .in('id', memberIds) as unknown as { data: { id: string; name: string }[] | null };
+    projectMembers = users ?? [];
+  }
+
+  // Load comments, attachments & time data
+  [comments, attachments, activeTimer, timeEntries, trackedMinutes] = await Promise.all([
+    listComments(supabase, user.tenant_id, task.id),
+    listAttachments(supabase, user.tenant_id, task.id),
+    getActiveTimer(supabase, user.tenant_id, user.id),
+    listTimeEntries(supabase, user.tenant_id, task.id),
+    getTaskTotalMinutes(supabase, user.tenant_id, task.id),
+  ]);
+}
+
+// ── Helpers ───────────────────────────────────────────────
+const statusLabels: Record<string, string> = {
+  todo: 'Pendiente',
+  in_progress: 'En progreso',
+  done: 'Hecha',
+  blocked: 'Bloqueada',
+  cancelled: 'Cancelada',
+};
+const statusColors: Record<string, string> = {
+  todo: '#94a3b8',
+  in_progress: '#3b82f6',
+  done: '#22c55e',
+  blocked: '#ef4444',
+  cancelled: '#6b7280',
+};
+const priorityLabels: Record<string, string> = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+  urgent: 'Urgente',
+};
+const priorityColors: Record<string, string> = {
+  low: '#94a3b8',
+  medium: '#3b82f6',
+  high: '#f59e0b',
+  urgent: '#ef4444',
+};
+
+function formatDate(d: string | null): string {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatMinutes(m: number | null): string {
+  if (m == null) return '—';
+  const h = Math.floor(m / 60);
+  const mins = m % 60;
+  if (h === 0) return `${mins}min`;
+  if (mins === 0) return `${h}h`;
+  return `${h}h ${mins}min`;
+}
+---
+
+<AppLayout title={task ? task.title : 'Tarea no encontrada'} userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Navegación">
+      <a href="/app/tasks">← Tareas</a>
+    </nav>
+
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p>{fetchError}</p>
+        <a href="/app/tasks">Volver</a>
+      </div>
+    ) : task ? (
+      <>
+        {/* ── Header ─────────────────────────────────────── */}
+        <div class="detail-header">
+          <div class="header-left">
+            <div class="badges-row">
+              <span class="badge" style={`--badge-color:${statusColors[task.status]}`}>
+                {statusLabels[task.status]}
+              </span>
+              <span class="badge" style={`--badge-color:${priorityColors[task.priority]}`}>
+                {priorityLabels[task.priority]}
+              </span>
+            </div>
+            <h1 class="page-title">{task.title}</h1>
+            <p class="project-link-line">
+              Proyecto:
+              <a href={`/app/projects/${task.project_id}`} class="project-link">{projectName}</a>
+            </p>
+          </div>
+          <div class="header-actions">
+            <a href={`/app/projects/${task.project_id}/tasks`} class="btn-secondary">Ver proyecto</a>
+          </div>
+        </div>
+
+        {/* ── Info grid ──────────────────────────────────── */}
+        <div class="info-grid">
+          <div class="info-card">
+            <span class="info-label">Estado</span>
+            <span class="info-value">
+              <select id="status-select" class="inline-select" data-task-id={task.id} disabled={!canEdit}>
+                {VALID_STATUSES.map((s) => (
+                  <option value={s} selected={task.status === s}>{statusLabels[s]}</option>
+                ))}
+              </select>
+            </span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Prioridad</span>
+            <span class="info-value">
+              <select id="priority-select" class="inline-select" data-task-id={task.id} disabled={!canEdit}>
+                {VALID_PRIORITIES.map((p) => (
+                  <option value={p} selected={task.priority === p}>{priorityLabels[p]}</option>
+                ))}
+              </select>
+            </span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Asignado a</span>
+            <span class="info-value">
+              <select id="assignee-select" class="inline-select" data-task-id={task.id} disabled={!canEdit}>
+                <option value="">Sin asignar</option>
+                {projectMembers.map((m) => (
+                  <option value={m.id} selected={task.assignee_id === m.id}>{m.name}</option>
+                ))}
+              </select>
+            </span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Fecha de vencimiento</span>
+            <span class="info-value">{formatDate(task.due_date)}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Estimación</span>
+            <span class="info-value">{formatMinutes(task.estimate_minutes)}</span>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Creada</span>
+            <span class="info-value">{formatDate(task.created_at)}</span>
+          </div>
+        </div>
+
+        {/* ── AI Actions ──────────────────────────────────── */}        {canEdit && (        <section class="section ai-section">
+          <div class="section-header">
+            <h2 class="section-title">✦ Acciones IA</h2>
+          </div>
+          <div class="ai-actions-row">
+            <AiActionButton
+              endpoint="/api/ai/estimate"
+              payload={{ task_id: task.id }}
+              label="Estimar tiempo"
+            />
+            <AiActionButton
+              endpoint="/api/ai/subtasks"
+              payload={{ task_id: task.id }}
+              label="Generar subtareas"
+            />
+          </div>
+          <AiResultPanel panelId="ai-estimate-result" title="Estimación IA" />
+          <AiResultPanel panelId="ai-subtasks-result" title="Subtareas sugeridas" />
+        </section>
+        )}
+
+        {/* ── Timestamps section ─────────────────────────── */}
+        <section class="section">
+          <h2 class="section-title">Auditoría</h2>
+          <div class="audit-grid">
+            <div class="audit-item">
+              <span class="audit-label">Creada</span>
+              <span class="audit-value">{formatDate(task.created_at)}</span>
+            </div>
+            <div class="audit-item">
+              <span class="audit-label">Última actualización</span>
+              <span class="audit-value">{formatDate(task.updated_at)}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Time tracking ─────────────────────────────── */}
+        {showTimer && (
+        <TimerWidget
+          taskId={task.id}
+          currentUserId={user.id}
+          currentUserName={user.name}
+          activeTimer={activeTimer}
+          initialEntries={timeEntries}
+          totalMinutes={trackedMinutes}
+          estimateMinutes={task.estimate_minutes ?? null}
+        />
+        )}
+
+        {/* ── Attachments ─────────────────────────────────── */}
+        <TaskAttachments taskId={task.id} currentUserId={user.id} initialAttachments={attachments} />
+
+        {/* ── Comments ───────────────────────────────────── */}
+        <TaskComments taskId={task.id} currentUserId={user.id} initialComments={comments} />
+
+        {/* ── Toast for feedback ─────────────────────────── */}
+        <div id="toast" class="toast" aria-live="polite"></div>
+      </>
+    ) : null}
+  </div>
+</AppLayout>
+
+<script>
+  function showToast(message: string, isError = false) {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.className = `toast ${isError ? 'toast-error' : 'toast-success'} toast-visible`;
+    setTimeout(() => { toast.className = 'toast'; }, 2500);
+  }
+
+  async function postAction(url: string, payload: Record<string, unknown>) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error de red' }));
+      throw new Error(err.error ?? 'Error desconocido');
+    }
+    return res.json();
+  }
+
+  // ── Status change ────────────────────────────────────────
+  const statusSelect = document.getElementById('status-select') as HTMLSelectElement | null;
+  statusSelect?.addEventListener('change', async () => {
+    const taskId = statusSelect.dataset.taskId!;
+    try {
+      await postAction('/api/tasks/status', { id: taskId, status: statusSelect.value });
+      showToast('Estado actualizado');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error', true);
+    }
+  });
+
+  // ── Priority change ──────────────────────────────────────
+  const prioritySelect = document.getElementById('priority-select') as HTMLSelectElement | null;
+  prioritySelect?.addEventListener('change', async () => {
+    const taskId = prioritySelect.dataset.taskId!;
+    try {
+      await postAction('/api/tasks/update', { id: taskId, priority: prioritySelect.value });
+      showToast('Prioridad actualizada');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error', true);
+    }
+  });
+
+  // ── Assignee change ──────────────────────────────────────
+  const assigneeSelect = document.getElementById('assignee-select') as HTMLSelectElement | null;
+  assigneeSelect?.addEventListener('change', async () => {
+    const taskId = assigneeSelect.dataset.taskId!;
+    const assigneeId = assigneeSelect.value || null;
+    try {
+      await postAction('/api/tasks/assign', { id: taskId, assignee_id: assigneeId });
+      showToast('Asignación actualizada');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error', true);
+    }
+  });
+
+  // ── AI Actions ───────────────────────────────────────────
+  document.querySelectorAll<HTMLButtonElement>('.ai-action-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (btn.dataset.loading === 'true') return;
+      btn.dataset.loading = 'true';
+      btn.disabled = true;
+
+      const endpoint = btn.dataset.endpoint ?? '';
+      let payload: Record<string, unknown> = {};
+      try { payload = JSON.parse(btn.dataset.payload ?? '{}'); } catch { /* ignore */ }
+
+      try {
+        const result = await postAction(endpoint, payload);
+
+        if (endpoint.includes('/estimate')) {
+          const panel = document.getElementById('ai-estimate-result');
+          const body = document.getElementById('ai-estimate-result-body');
+          if (panel && body) {
+            body.innerHTML = `
+              <div style="display:flex;align-items:baseline;gap:0.5rem;margin-bottom:0.5rem">
+                <span style="font-size:1.5rem;font-weight:700;color:var(--color-primary)">${result.estimate_minutes} min</span>
+                <span style="color:var(--color-text-muted);font-size:0.8125rem">(${Math.round(result.estimate_minutes / 60 * 10) / 10}h)</span>
+              </div>
+              <p style="margin:0;color:var(--color-text-muted)">${result.reasoning}</p>
+              <button class="ai-apply-btn" data-action="apply-estimate" style="margin-top:0.75rem;padding:0.375rem 0.75rem;border-radius:0.375rem;border:1px solid var(--color-primary);background:var(--color-primary);color:#fff;cursor:pointer;font-size:0.8125rem">
+                Aplicar estimación
+              </button>
+            `;
+            panel.hidden = false;
+
+            body.querySelector('[data-action="apply-estimate"]')?.addEventListener('click', async (e) => {
+              const applyBtn = e.target as HTMLButtonElement;
+              applyBtn.disabled = true;
+              applyBtn.textContent = 'Aplicando…';
+              try {
+                await postAction(endpoint, { ...payload, apply: true });
+                showToast('Estimación aplicada');
+                setTimeout(() => location.reload(), 600);
+              } catch (err) {
+                showToast(err instanceof Error ? err.message : 'Error', true);
+                applyBtn.disabled = false;
+                applyBtn.textContent = 'Aplicar estimación';
+              }
+            });
+          }
+        }
+
+        if (endpoint.includes('/subtasks')) {
+          const panel = document.getElementById('ai-subtasks-result');
+          const body = document.getElementById('ai-subtasks-result-body');
+          if (panel && body && result.subtasks) {
+            const listHtml = result.subtasks.map((s: { title: string; estimate_minutes: number | null; priority: string }) =>
+              `<li style="margin-bottom:0.375rem">
+                <strong>${s.title}</strong>
+                ${s.estimate_minutes ? `<span style="color:var(--color-text-muted);margin-left:0.375rem">${s.estimate_minutes}min</span>` : ''}
+                <span class="badge" style="--badge-color:${s.priority === 'urgent' ? '#ef4444' : s.priority === 'high' ? '#f59e0b' : s.priority === 'medium' ? '#3b82f6' : '#94a3b8'};margin-left:0.375rem;font-size:0.75rem">${s.priority}</span>
+              </li>`
+            ).join('');
+            body.innerHTML = `
+              <p style="margin:0 0 0.5rem;color:var(--color-text-muted)">${result.reasoning}</p>
+              <ul style="list-style:none;padding:0;margin:0">${listHtml}</ul>
+              <button class="ai-apply-btn" data-action="apply-subtasks" style="margin-top:0.75rem;padding:0.375rem 0.75rem;border-radius:0.375rem;border:1px solid var(--color-primary);background:var(--color-primary);color:#fff;cursor:pointer;font-size:0.8125rem">
+                Crear subtareas en el proyecto
+              </button>
+            `;
+            panel.hidden = false;
+
+            body.querySelector('[data-action="apply-subtasks"]')?.addEventListener('click', async (e) => {
+              const applyBtn = e.target as HTMLButtonElement;
+              applyBtn.disabled = true;
+              applyBtn.textContent = 'Creando…';
+              try {
+                const res = await postAction(endpoint, { ...payload, apply: true });
+                showToast(`${res.created} subtareas creadas`);
+                setTimeout(() => location.reload(), 600);
+              } catch (err) {
+                showToast(err instanceof Error ? err.message : 'Error', true);
+                applyBtn.disabled = false;
+                applyBtn.textContent = 'Crear subtareas en el proyecto';
+              }
+            });
+          }
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Error IA', true);
+      } finally {
+        btn.dataset.loading = 'false';
+        btn.disabled = false;
+      }
+    });
+  });
+</script>
+
+<style>
+  .page-wrapper {
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .breadcrumb { margin-bottom: 1rem; }
+  .breadcrumb a {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+  .breadcrumb a:hover { color: var(--color-primary); }
+
+  /* ── Header ─────────────────────────────────────────── */
+  .detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .header-left { flex: 1 1 0; min-width: 0; }
+  .badges-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.375rem;
+  }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0.25rem 0 0;
+    line-height: 1.3;
+  }
+  .project-link-line {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    margin: 0.375rem 0 0;
+  }
+  .project-link {
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .project-link:hover { text-decoration: underline; }
+  .header-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  /* ── Badge ──────────────────────────────────────────── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--badge-color) 12%, transparent);
+    color: var(--badge-color);
+    white-space: nowrap;
+  }
+
+  /* ── Info grid ──────────────────────────────────────── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .info-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+  }
+  .info-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+  }
+  .info-value {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  /* ── Inline select ──────────────────────────────────── */
+  .inline-select {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0.25rem 0.5rem;
+    cursor: pointer;
+    width: 100%;
+  }
+  .inline-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  }
+
+  /* ── Section ────────────────────────────────────────── */
+  .section { margin-bottom: 2rem; }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+  .section-header .section-title { margin: 0; }
+
+  /* ── AI section ─────────────────────────────────────── */
+  .ai-section {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.04), rgba(147, 51, 234, 0.03));
+  }
+  .ai-actions-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  /* ── Audit ──────────────────────────────────────────── */
+  .audit-grid {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .audit-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .audit-label {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+  }
+  .audit-value {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-text);
+  }
+
+  /* ── Buttons ────────────────────────────────────────── */
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--color-primary); }
+
+  /* ── Toast ──────────────────────────────────────────── */
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(1rem);
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 1000;
+  }
+  .toast-visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .toast-success {
+    background: #22c55e;
+    color: #fff;
+  }
+  .toast-error {
+    background: #ef4444;
+    color: #fff;
+  }
+
+  /* ── Error / empty ──────────────────────────────────── */
+  .error-banner {
+    background: color-mix(in srgb, #ef4444 8%, transparent);
+    border: 1px solid #ef4444;
+    border-radius: var(--radius-md);
+    padding: 1.5rem;
+    text-align: center;
+    color: #ef4444;
+  }
+  .error-banner a {
+    display: inline-block;
+    margin-top: 0.75rem;
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+</style>

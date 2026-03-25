@@ -1,0 +1,282 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import {
+  listIntegrations,
+  canManageIntegrations,
+  PROVIDER_LABELS,
+  STATUS_LABELS,
+  STATUS_COLORS,
+  type IntegrationSummary,
+} from '@lib/repositories/integrationRepository';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+const canManage = await canManageIntegrations(supabase, user.tenant_id, user.id);
+if (!canManage) return Astro.redirect('/app');
+
+// ── Data ──────────────────────────────────────────────────
+let integrations: IntegrationSummary[] = [];
+let fetchError: string | null = null;
+
+try {
+  integrations = await listIntegrations(supabase, user.tenant_id);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar integraciones.';
+}
+
+const gitIntegrations = integrations.filter((i) => i.provider !== 'calendar');
+---
+
+<AppLayout title="Integraciones" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Migas de pan">
+      <a href="/app">Dashboard</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Integraciones</span>
+    </nav>
+
+    <div class="page-header">
+      <h1 class="page-title">Integraciones</h1>
+    </div>
+
+    {fetchError && (
+      <div class="alert alert-danger" role="alert">{fetchError}</div>
+    )}
+
+    <!-- ── Provider cards ────────────────────────────────── -->
+    <section class="provider-grid">
+      {/* GitHub card */}
+      <div class="provider-card" data-provider="github">
+        <div class="provider-header">
+          <div class="provider-icon github-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+            </svg>
+          </div>
+          <div class="provider-info">
+            <h2>GitHub</h2>
+            <p class="provider-desc">Vincula repositorios GitHub a tus proyectos para recibir eventos de push, pull requests y releases.</p>
+          </div>
+        </div>
+        {(() => {
+          const gh = integrations.find((i) => i.provider === 'github');
+          return gh ? (
+            <div class="provider-status-row">
+              <span class="status-badge" style={`--badge-color: ${STATUS_COLORS[gh.status]}`}>
+                {STATUS_LABELS[gh.status]}
+              </span>
+              <span class="repo-count">{gh.repoCount} repositorio{gh.repoCount !== 1 ? 's' : ''}</span>
+              <div class="provider-actions">
+                <button class="btn-sm btn-toggle" data-integration-id={gh.id}
+                        data-current-status={gh.status} type="button">
+                  {gh.status === 'active' ? 'Pausar' : 'Activar'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div class="provider-status-row">
+              <span class="status-badge not-configured">No configurada</span>
+              <span class="repo-count">Se activa al vincular el primer repositorio</span>
+            </div>
+          );
+        })()}
+      </div>
+
+      {/* GitLab card */}
+      <div class="provider-card" data-provider="gitlab">
+        <div class="provider-header">
+          <div class="provider-icon gitlab-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M22.65 14.39L12 22.13 1.35 14.39a.84.84 0 0 1-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 0 1 4.82 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0 1 18.6 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.51L23 13.45a.84.84 0 0 1-.35.94z"/>
+            </svg>
+          </div>
+          <div class="provider-info">
+            <h2>GitLab</h2>
+            <p class="provider-desc">Vincula repositorios GitLab a tus proyectos para recibir eventos de push, merge requests y pipelines.</p>
+          </div>
+        </div>
+        {(() => {
+          const gl = integrations.find((i) => i.provider === 'gitlab');
+          return gl ? (
+            <div class="provider-status-row">
+              <span class="status-badge" style={`--badge-color: ${STATUS_COLORS[gl.status]}`}>
+                {STATUS_LABELS[gl.status]}
+              </span>
+              <span class="repo-count">{gl.repoCount} repositorio{gl.repoCount !== 1 ? 's' : ''}</span>
+              <div class="provider-actions">
+                <button class="btn-sm btn-toggle" data-integration-id={gl.id}
+                        data-current-status={gl.status} type="button">
+                  {gl.status === 'active' ? 'Pausar' : 'Activar'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div class="provider-status-row">
+              <span class="status-badge not-configured">No configurada</span>
+              <span class="repo-count">Se activa al vincular el primer repositorio</span>
+            </div>
+          );
+        })()}
+      </div>
+    </section>
+
+    <!-- ── Info box ──────────────────────────────────────── -->
+    <div class="info-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="16" x2="12" y2="12"/>
+        <line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>
+      <div>
+        <strong>¿Cómo vincular un repositorio?</strong>
+        <p>Ve a la página de un proyecto y abre la pestaña <strong>Integraciones</strong>. Desde allí puedes vincular repositorios GitHub o GitLab específicos a cada proyecto.</p>
+      </div>
+    </div>
+
+    <!-- ── Webhook status callout ────────────────────────── -->
+    <div class="callout callout-warning">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <div>
+        <strong>Webhooks pendientes de configurar</strong>
+        <p>Las Edge Functions para recibir webhooks de GitHub y GitLab aún no están implementadas en el backend. Los repositorios se pueden vincular pero los eventos no se procesarán automáticamente hasta que se desplieguen las funciones <code>webhooks/github</code> y <code>webhooks/gitlab</code>.</p>
+      </div>
+    </div>
+  </div>
+</AppLayout>
+
+<!-- ── Client JS ─────────────────────────────────────────── -->
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.btn-toggle').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.integrationId!;
+      const current = btn.dataset.currentStatus!;
+      const next = current === 'active' ? 'paused' : 'active';
+      btn.disabled = true;
+      btn.textContent = 'Cambiando…';
+
+      try {
+        const res = await fetch('/api/integrations/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ integrationId: id, status: next }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          location.reload();
+        } else {
+          alert(data.error ?? 'Error al cambiar estado');
+          btn.disabled = false;
+          btn.textContent = current === 'active' ? 'Pausar' : 'Activar';
+        }
+      } catch {
+        alert('Error de conexión');
+        btn.disabled = false;
+        btn.textContent = current === 'active' ? 'Pausar' : 'Activar';
+      }
+    });
+  });
+</script>
+
+<style>
+  .page-wrapper {
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  .breadcrumb {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.875rem; color: var(--color-text-muted); margin-bottom: 1.5rem;
+  }
+  .breadcrumb a { color: var(--color-primary); text-decoration: none; }
+  .breadcrumb a:hover { text-decoration: underline; }
+
+  .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+  .page-title { font-size: 1.75rem; font-weight: 700; color: var(--color-text); }
+
+  /* ── Provider grid ───────────────────────────────────── */
+  .provider-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 1.25rem; margin-bottom: 2rem;
+  }
+  .provider-card {
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg, 0.75rem);
+    padding: 1.5rem; background: var(--color-surface); transition: box-shadow 0.15s;
+  }
+  .provider-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+
+  .provider-header { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
+  .provider-icon {
+    width: 3rem; height: 3rem; display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-md, 0.5rem); flex-shrink: 0;
+  }
+  .github-icon { background: #24292e; color: white; }
+  .gitlab-icon { background: #fc6d26; color: white; }
+
+  .provider-info h2 { font-size: 1.125rem; font-weight: 600; margin: 0; color: var(--color-text); }
+  .provider-desc { font-size: 0.8125rem; color: var(--color-text-muted); margin: 0.25rem 0 0; line-height: 1.4; }
+
+  .provider-status-row {
+    display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+    padding-top: 0.75rem; border-top: 1px solid var(--color-border);
+  }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem;
+    border-radius: 999px; background: color-mix(in srgb, var(--badge-color, var(--color-text-muted)) 12%, transparent);
+    color: var(--badge-color, var(--color-text-muted));
+  }
+  .status-badge.not-configured {
+    --badge-color: var(--color-text-muted);
+  }
+
+  .repo-count { font-size: 0.8125rem; color: var(--color-text-muted); }
+  .provider-actions { margin-left: auto; }
+
+  .btn-sm {
+    padding: 0.35rem 0.75rem; font-size: 0.8125rem; font-weight: 600;
+    border-radius: var(--radius-md, 0.5rem); cursor: pointer; border: 1px solid var(--color-border);
+    background: var(--color-bg); color: var(--color-text); transition: background-color 0.15s;
+  }
+  .btn-sm:hover { background: var(--color-surface); }
+  .btn-sm:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── Info & Callout ──────────────────────────────────── */
+  .info-box {
+    display: flex; gap: 0.75rem; align-items: flex-start;
+    padding: 1rem 1.25rem; border-radius: var(--radius-md, 0.5rem);
+    background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    margin-bottom: 1.25rem; font-size: 0.875rem; color: var(--color-text);
+  }
+  .info-box svg { flex-shrink: 0; margin-top: 0.125rem; color: var(--color-primary); }
+  .info-box p { margin: 0.25rem 0 0; color: var(--color-text-muted); font-size: 0.8125rem; }
+
+  .callout { display: flex; gap: 0.75rem; align-items: flex-start; padding: 1rem 1.25rem; border-radius: var(--radius-md, 0.5rem); font-size: 0.875rem; }
+  .callout-warning {
+    background: color-mix(in srgb, var(--color-warning, #eab308) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning, #eab308) 25%, transparent);
+    color: var(--color-text);
+  }
+  .callout-warning svg { flex-shrink: 0; margin-top: 0.125rem; color: var(--color-warning, #eab308); }
+  .callout p { margin: 0.25rem 0 0; color: var(--color-text-muted); font-size: 0.8125rem; }
+  .callout code { background: rgba(0,0,0,0.06); padding: 0.1em 0.35em; border-radius: 3px; font-size: 0.8em; }
+
+  .alert { padding: 0.75rem 1rem; border-radius: var(--radius-md, 0.5rem); margin-bottom: 1.5rem; font-size: 0.875rem; }
+  .alert-danger { background: color-mix(in srgb, var(--color-danger, #ef4444) 10%, transparent); color: var(--color-danger, #ef4444); border: 1px solid color-mix(in srgb, var(--color-danger, #ef4444) 25%, transparent); }
+
+  @media (max-width: 640px) {
+    .provider-grid { grid-template-columns: 1fr; }
+  }
+</style>

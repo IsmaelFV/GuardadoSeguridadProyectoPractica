@@ -1,0 +1,106 @@
+---
+/**
+ * TaskSummary — Compact bar visualising task status distribution.
+ */
+interface Props {
+  todo: number;
+  inProgress: number;
+  done: number;
+  blocked: number;
+  class?: string;
+}
+
+const { todo, inProgress, done, blocked, class: className } = Astro.props;
+const total = todo + inProgress + done + blocked;
+
+function pct(n: number): string {
+  if (total === 0) return '0';
+  return ((n / total) * 100).toFixed(1);
+}
+---
+
+<div class:list={['task-summary', className]}>
+  <h2 class="ts-heading">Resumen de tareas</h2>
+
+  {total === 0 ? (
+    <p class="ts-empty">Sin tareas registradas.</p>
+  ) : (
+    <>
+      <div class="ts-bar" role="img" aria-label={`Tareas: ${done} completadas, ${inProgress} en progreso, ${todo} pendientes, ${blocked} bloqueadas`}>
+        {done > 0 && <div class="ts-seg ts-seg--done" style={`width:${pct(done)}%`} />}
+        {inProgress > 0 && <div class="ts-seg ts-seg--progress" style={`width:${pct(inProgress)}%`} />}
+        {todo > 0 && <div class="ts-seg ts-seg--todo" style={`width:${pct(todo)}%`} />}
+        {blocked > 0 && <div class="ts-seg ts-seg--blocked" style={`width:${pct(blocked)}%`} />}
+      </div>
+      <ul class="ts-legend" role="list">
+        <li><span class="ts-dot ts-dot--done" />{done} completadas</li>
+        <li><span class="ts-dot ts-dot--progress" />{inProgress} en progreso</li>
+        <li><span class="ts-dot ts-dot--todo" />{todo} pendientes</li>
+        {blocked > 0 && <li><span class="ts-dot ts-dot--blocked" />{blocked} bloqueadas</li>}
+      </ul>
+    </>
+  )}
+</div>
+
+<style>
+  .ts-heading {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+    color: var(--color-text);
+  }
+
+  .ts-empty {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    padding: 1.5rem 0;
+    text-align: center;
+  }
+
+  .ts-bar {
+    display: flex;
+    height: 0.5rem;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: var(--color-border);
+  }
+
+  .ts-seg {
+    min-width: 2px;
+    transition: width 0.3s ease;
+  }
+
+  .ts-seg--done     { background: var(--color-success); }
+  .ts-seg--progress { background: var(--color-primary); }
+  .ts-seg--todo     { background: var(--color-border); }
+  .ts-seg--blocked  { background: var(--color-danger); }
+
+  .ts-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    list-style: none;
+    padding: 0;
+    margin: 0.625rem 0 0;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+
+  .ts-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .ts-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+  }
+
+  .ts-dot--done     { background: var(--color-success); }
+  .ts-dot--progress { background: var(--color-primary); }
+  .ts-dot--todo     { background: var(--color-border); }
+  .ts-dot--blocked  { background: var(--color-danger); }
+</style>

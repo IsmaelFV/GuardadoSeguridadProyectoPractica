@@ -1,0 +1,266 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import Button from '@components/ui/Button.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getSession } from '@lib/supabase/helpers';
+
+// If already authenticated, go to app
+const { supabase } = createServerSupabase(Astro.request);
+const session = await getSession(supabase);
+if (session) {
+  return Astro.redirect('/app');
+}
+---
+
+<BaseLayout title="Crear cuenta" description="Crea tu cuenta en TaskFlowAI.">
+  <div class="auth-container">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h1 class="auth-title">Crear cuenta</h1>
+        <p class="auth-subtitle">Completa tus datos para empezar a usar TaskFlowAI.</p>
+      </div>
+
+      <div id="error-banner" class="auth-alert auth-alert--error" role="alert" hidden></div>
+      <div id="success-banner" class="auth-alert auth-alert--success" role="alert" hidden></div>
+
+      <form id="register-form" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="name" class="form-label">Nombre</label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            required
+            autocomplete="name"
+            class="form-input"
+            placeholder="Tu nombre"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="email" class="form-label">Email</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autocomplete="email"
+            class="form-input"
+            placeholder="tu@correo.com"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password" class="form-label">Contraseña</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            class="form-input"
+            placeholder="Mínimo 8 caracteres"
+          />
+        </div>
+
+        <Button type="submit" variant="primary" size="lg" class="auth-submit">
+          Crear cuenta
+        </Button>
+      </form>
+
+      <p class="auth-footer">
+        ¿Ya tienes cuenta? <a href="/auth/login">Inicia sesión</a>
+      </p>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById('register-form') as HTMLFormElement;
+  const errorBanner = document.getElementById('error-banner') as HTMLDivElement;
+  const successBanner = document.getElementById('success-banner') as HTMLDivElement;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBanner.hidden = true;
+    successBanner.hidden = true;
+
+    const name = (form.querySelector('#name') as HTMLInputElement).value.trim();
+    const email = (form.querySelector('#email') as HTMLInputElement).value.trim();
+    const password = (form.querySelector('#password') as HTMLInputElement).value;
+
+    if (!name || !email || !password) {
+      errorBanner.textContent = 'Todos los campos son obligatorios.';
+      errorBanner.hidden = false;
+      return;
+    }
+
+    if (password.length < 8) {
+      errorBanner.textContent = 'La contraseña debe tener al menos 8 caracteres.';
+      errorBanner.hidden = false;
+      return;
+    }
+
+    const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Creando cuenta…';
+
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        errorBanner.textContent = data.error || 'Error al crear la cuenta.';
+        errorBanner.hidden = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Crear cuenta';
+        return;
+      }
+
+      successBanner.textContent = 'Cuenta creada. Revisa tu email para confirmar tu cuenta.';
+      successBanner.hidden = false;
+      form.reset();
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Crear cuenta';
+    } catch {
+      errorBanner.textContent = 'Error de conexión. Intenta de nuevo.';
+      errorBanner.hidden = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Crear cuenta';
+    }
+  });
+</script>
+
+<style>
+  .auth-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 80vh;
+    padding: 2rem 1rem;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: 2.5rem 2rem;
+  }
+
+  .auth-header {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  .auth-title {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .auth-subtitle {
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+
+  .auth-alert {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .auth-alert--error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+  }
+
+  .auth-alert--success {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .auth-alert--error {
+      background: #2d1215;
+      color: #f87171;
+      border-color: #5c1d24;
+    }
+
+    .auth-alert--success {
+      background: #0d2818;
+      color: #4ade80;
+      border-color: #1a4d2e;
+    }
+  }
+
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .form-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .form-input {
+    padding: 0.625rem 0.875rem;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-size: 0.9375rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: inherit;
+    transition: border-color 0.15s;
+  }
+
+  .form-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(108, 71, 255, 0.15);
+  }
+
+  .form-input::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  .auth-submit {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+
+  .auth-footer {
+    text-align: center;
+    margin-top: 1.5rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  .auth-footer a {
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .auth-footer a:hover {
+    text-decoration: underline;
+  }
+</style>

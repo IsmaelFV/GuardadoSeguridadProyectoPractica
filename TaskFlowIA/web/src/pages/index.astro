@@ -1,0 +1,23 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import Hero from '@components/sections/Hero.astro';
+import Features from '@components/sections/Features.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getSession } from '@lib/supabase/helpers';
+
+// ── Redirect authenticated users to Dashboard ─────────────
+const { supabase } = createServerSupabase(Astro.request);
+const session = await getSession(supabase);
+
+if (session) {
+  return Astro.redirect('/app');
+}
+---
+
+<BaseLayout
+  title="Inicio"
+  description="TaskFlowAI — Tu plataforma inteligente de gestión de equipos y proyectos."
+>
+  <Hero />
+  <Features />
+</BaseLayout>

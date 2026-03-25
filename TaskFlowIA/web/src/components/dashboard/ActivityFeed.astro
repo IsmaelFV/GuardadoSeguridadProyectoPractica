@@ -1,0 +1,167 @@
+---
+/**
+ * ActivityFeed — Recent activity list for the dashboard.
+ */
+import type { RecentActivityItem } from '@lib/repositories/dashboardRepository';
+
+interface Props {
+  items: RecentActivityItem[];
+  class?: string;
+}
+
+const { items, class: className } = Astro.props;
+
+const iconMap: Record<RecentActivityItem['type'], { svg: string; color: string }> = {
+  task_created: {
+    svg: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+    color: 'var(--color-primary)',
+  },
+  task_completed: {
+    svg: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    color: 'var(--color-success)',
+  },
+  time_logged: {
+    svg: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    color: 'var(--color-warning)',
+  },
+  project_created: {
+    svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    color: 'var(--color-primary)',
+  },
+};
+
+const typeLabel: Record<RecentActivityItem['type'], string> = {
+  task_created: 'Nueva tarea',
+  task_completed: 'Tarea completada',
+  time_logged: 'Tiempo registrado',
+  project_created: 'Nuevo proyecto',
+};
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 1) return 'ahora';
+  if (mins < 60) return `hace ${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `hace ${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `hace ${days}d`;
+  return new Date(dateStr).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+}
+---
+
+<section class:list={['activity-feed', className]}>
+  <h2 class="feed-heading">Actividad reciente</h2>
+  {items.length === 0 ? (
+    <p class="feed-empty">Sin actividad reciente.</p>
+  ) : (
+    <ul class="feed-list" role="list">
+      {items.map((item) => {
+        const meta = iconMap[item.type];
+        return (
+          <li class="feed-item">
+            <div class="feed-icon" style={`color:${meta.color}`} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <Fragment set:html={meta.svg} />
+              </svg>
+            </div>
+            <div class="feed-body">
+              <span class="feed-type">{typeLabel[item.type]}</span>
+              <span class="feed-title">{item.title}</span>
+              {item.detail && <span class="feed-detail">{item.detail}</span>}
+            </div>
+            <time class="feed-time" datetime={item.created_at}>{timeAgo(item.created_at)}</time>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+</section>
+
+<style>
+  .feed-heading {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+    color: var(--color-text);
+  }
+
+  .feed-empty {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    padding: 1.5rem 0;
+    text-align: center;
+  }
+
+  .feed-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .feed-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .feed-item:last-child {
+    border-bottom: none;
+  }
+
+  .feed-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    background: var(--color-surface);
+    flex-shrink: 0;
+    margin-top: 0.0625rem;
+  }
+
+  .feed-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.0625rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .feed-type {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+  }
+
+  .feed-title {
+    font-size: 0.875rem;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .feed-detail {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .feed-time {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 0.25rem;
+  }
+</style>

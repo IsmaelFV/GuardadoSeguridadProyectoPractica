@@ -1,0 +1,148 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import Button from '@components/ui/Button.astro';
+import Card from '@components/ui/Card.astro';
+
+const features = [
+  {
+    icon: '⚡',
+    title: 'Rendimiento real',
+    description:
+      'Interfaz instantánea sin esperas. Cada acción responde al momento.',
+  },
+  {
+    icon: '🔐',
+    title: 'Seguridad primero',
+    description:
+      'Cifrado de extremo a extremo y control de acceso granular por rol.',
+  },
+  {
+    icon: '🔗',
+    title: 'Integraciones',
+    description:
+      'Conecta con las herramientas que ya usas: Slack, GitHub, Google y más.',
+  },
+  {
+    icon: '📊',
+    title: 'Analítica avanzada',
+    description:
+      'Dashboards en tiempo real para tomar decisiones basadas en datos.',
+  },
+  {
+    icon: '🤖',
+    title: 'IA integrada',
+    description:
+      'Asistente inteligente que aprende de tu flujo de trabajo y lo optimiza.',
+  },
+  {
+    icon: '📱',
+    title: 'App móvil',
+    description:
+      'Disponible en iOS y Android para gestionar tu hub desde cualquier lugar.',
+  },
+];
+---
+
+<BaseLayout
+  title="Funciones"
+  description="Descubre todo lo que TaskFlowAI puede hacer por tu equipo: gestión de proyectos, integraciones, IA y más."
+>
+  <div class="page-content">
+    <header class="page-header">
+      <h1>Funciones de TaskFlowAI</h1>
+      <p class="lead">
+        Todo lo que necesitas para que tu equipo trabaje mejor, en un solo
+        lugar.
+      </p>
+    </header>
+
+    <ul class="features-grid" role="list">
+      {
+        features.map(({ icon, title, description }) => (
+          <li>
+            <Card>
+              <div class="feature-card">
+                <span class="feature-icon" aria-hidden="true">
+                  {icon}
+                </span>
+                <h2 class="feature-title">{title}</h2>
+                <p class="feature-description">{description}</p>
+              </div>
+            </Card>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="cta">
+      <Button href="/signup" variant="primary" size="lg">Empieza gratis</Button>
+      <Button href="/pricing" variant="secondary" size="lg"
+        >Ver precios</Button
+      >
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .page-content {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding-inline: 1.5rem;
+    padding-block: 4rem;
+  }
+
+  .page-header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .page-header h1 {
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-weight: 800;
+  }
+
+  .lead {
+    font-size: 1.125rem;
+    color: var(--color-text-muted);
+    margin-top: 0.75rem;
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 1.5rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  .feature-card {
+    padding: 1.5rem;
+  }
+
+  .feature-icon {
+    font-size: 2rem;
+  }
+
+  .feature-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    margin-top: 0.75rem;
+    color: var(--color-text);
+  }
+
+  .feature-description {
+    margin-top: 0.5rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+  }
+
+  .cta {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 4rem;
+    flex-wrap: wrap;
+  }
+</style>

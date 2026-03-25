@@ -1,0 +1,320 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { getProject } from '@lib/repositories/projectRepository';
+import type { Project } from '@lib/supabase/types';
+import { canCreateProjects, type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+if (!canCreateProjects((user.role ?? 'miembro') as TenantRole)) return Astro.redirect('/app/projects');
+
+// ── Load project ──────────────────────────────────────────
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/app/projects');
+
+let project: Project | null = null;
+let fetchError: string | null = null;
+
+try {
+  project = await getProject(supabase, user.tenant_id, id);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar el proyecto.';
+}
+
+if (!project && !fetchError) {
+  return Astro.redirect('/app/projects');
+}
+
+const statusLabels: Record<string, string> = {
+  active: 'Activo',
+  paused: 'Pausado',
+  completed: 'Completado',
+  archived: 'Archivado',
+};
+---
+
+<AppLayout title={project ? `Editar: ${project.name}` : 'Proyecto no encontrado'} userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Navegación">
+      <a href="/app/projects">← Proyectos</a>
+    </nav>
+
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p>{fetchError}</p>
+        <a href="/app/projects">Volver</a>
+      </div>
+    ) : project ? (
+      <>
+        <h1 class="page-title">Editar proyecto</h1>
+
+        <div id="form-error" class="form-error" role="alert" hidden></div>
+        <div id="form-success" class="form-success" role="status" hidden></div>
+
+        <form id="project-form" class="project-form" novalidate>
+          <input type="hidden" id="project-id" value={project.id} />
+
+          <div class="field">
+            <label for="name">Nombre del proyecto *</label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              required
+              maxlength="200"
+              autocomplete="off"
+              value={project.name}
+            />
+          </div>
+
+          <div class="field">
+            <label for="client_name">Cliente</label>
+            <input
+              type="text"
+              id="client_name"
+              name="client_name"
+              maxlength="200"
+              value={project.client_name ?? ''}
+              placeholder="Nombre del cliente (opcional)"
+            />
+          </div>
+
+          <div class="field">
+            <label for="status">Estado</label>
+            <select id="status" name="status">
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <option value={value} selected={project!.status === value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="start_date">Fecha de inicio</label>
+              <input type="date" id="start_date" name="start_date" value={project.start_date ?? ''} />
+            </div>
+            <div class="field">
+              <label for="end_date_est">Fecha estimada fin</label>
+              <input type="date" id="end_date_est" name="end_date_est" value={project.end_date_est ?? ''} />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="budget_hours">Horas presupuestadas</label>
+            <input
+              type="number"
+              id="budget_hours"
+              name="budget_hours"
+              min="0"
+              step="0.5"
+              value={project.budget_hours ?? ''}
+            />
+          </div>
+
+          <div class="form-actions">
+            <a href="/app/projects" class="btn-secondary">Cancelar</a>
+            <button type="submit" class="btn-primary" id="btn-submit">Guardar cambios</button>
+          </div>
+        </form>
+      </>
+    ) : null}
+  </div>
+</AppLayout>
+
+<script>
+  const form = document.getElementById('project-form') as HTMLFormElement | null;
+  if (form) {
+    const errorDiv = document.getElementById('form-error') as HTMLDivElement;
+    const successDiv = document.getElementById('form-success') as HTMLDivElement;
+    const submitBtn = document.getElementById('btn-submit') as HTMLButtonElement;
+    const projectId = (document.getElementById('project-id') as HTMLInputElement).value;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorDiv.hidden = true;
+      successDiv.hidden = true;
+
+      const fd = new FormData(form);
+      const name = (fd.get('name') as string).trim();
+      if (!name) {
+        errorDiv.textContent = 'El nombre es obligatorio.';
+        errorDiv.hidden = false;
+        return;
+      }
+
+      const payload: Record<string, unknown> = { id: projectId, name };
+
+      const clientName = (fd.get('client_name') as string).trim();
+      payload.client_name = clientName || null;
+      payload.status = fd.get('status');
+
+      const startDate = fd.get('start_date') as string;
+      payload.start_date = startDate || null;
+      const endDate = fd.get('end_date_est') as string;
+      payload.end_date_est = endDate || null;
+
+      const budgetStr = (fd.get('budget_hours') as string).trim();
+      payload.budget_hours = budgetStr ? parseFloat(budgetStr) : null;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Guardando…';
+
+      try {
+        const res = await fetch('/api/projects/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Error al actualizar el proyecto');
+        }
+
+        successDiv.textContent = 'Proyecto actualizado correctamente.';
+        successDiv.hidden = false;
+      } catch (err) {
+        errorDiv.textContent = err instanceof Error ? err.message : 'Error inesperado';
+        errorDiv.hidden = false;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Guardar cambios';
+      }
+    });
+  }
+</script>
+
+<style>
+  .page-wrapper {
+    max-width: 40rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .breadcrumb {
+    margin-bottom: 1rem;
+  }
+  .breadcrumb a {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+  .breadcrumb a:hover { color: var(--color-primary); }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 1.5rem;
+  }
+
+  /* ── Form ───────────────────────────────────────────── */
+  .project-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+  .field label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .field input,
+  .field select {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    transition: border-color 0.15s;
+  }
+  .field input:focus,
+  .field select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  }
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  @media (max-width: 480px) {
+    .field-row { grid-template-columns: 1fr; }
+  }
+
+  /* ── Actions ────────────────────────────────────────── */
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+  .btn-primary {
+    padding: 0.5rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--color-primary);
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--color-primary-dark); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-secondary {
+    padding: 0.5rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-secondary:hover { background: var(--color-border); }
+
+  /* ── Alerts ─────────────────────────────────────────── */
+  .form-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1rem;
+    color: #991b1b;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+  }
+  .form-success {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1rem;
+    color: #166534;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+  }
+  .error-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    color: #991b1b;
+  }
+  .error-banner a {
+    font-weight: 600;
+    color: var(--color-primary);
+    margin-left: 0.5rem;
+  }
+</style>

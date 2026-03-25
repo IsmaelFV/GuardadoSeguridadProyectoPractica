@@ -1,0 +1,115 @@
+---
+import Button from '@components/ui/Button.astro';
+
+interface Props {
+  title?: string;
+  subtitle?: string;
+  ctaPrimary?: { label: string; href: string };
+  ctaSecondary?: { label: string; href: string };
+}
+
+const {
+  title = 'Gestiona todo desde un solo lugar',
+  subtitle = 'TaskFlowAI conecta tu equipo, tus proyectos y tus herramientas en una sola plataforma intuitiva y potente.',
+  ctaPrimary = { label: 'Empieza gratis', href: '/auth/register' },
+  ctaSecondary = { label: 'Ver demo', href: '/features' },
+} = Astro.props;
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-inner">
+    <div class="hero-content">
+      <h1 id="hero-title" class="hero-title">{title}</h1>
+      <p class="hero-subtitle">{subtitle}</p>
+      <div class="hero-actions">
+        <Button href={ctaPrimary.href} variant="primary" size="lg">
+          {ctaPrimary.label}
+        </Button>
+        <Button href={ctaSecondary.href} variant="ghost" size="lg">
+          {ctaSecondary.label}
+        </Button>
+      </div>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      <div class="hero-placeholder">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="48" height="48" rx="12" fill="var(--color-primary)" opacity="0.1"/>
+          <path d="M12 24l12 12 12-12M24 12v24" stroke="var(--color-primary)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Dashboard preview</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-block: 6rem 4rem;
+    padding-inline: 1.5rem;
+  }
+
+  .hero-inner {
+    max-width: 75rem;
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 4rem;
+  }
+
+  .hero-title {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+    margin: 0;
+  }
+
+  .hero-subtitle {
+    margin-top: 1.25rem;
+    font-size: 1.125rem;
+    color: var(--color-text-muted);
+    line-height: 1.7;
+    max-width: 36rem;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .hero-visual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hero-placeholder {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  @media (max-width: 768px) {
+    .hero-inner {
+      grid-template-columns: 1fr;
+    }
+
+    .hero-visual {
+      display: none;
+    }
+  }
+</style>

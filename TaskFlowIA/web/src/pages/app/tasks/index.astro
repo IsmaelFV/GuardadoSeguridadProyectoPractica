@@ -1,0 +1,541 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { listTasks, VALID_STATUSES, VALID_PRIORITIES } from '@lib/repositories/taskRepository';
+import type { PaginatedTasks } from '@lib/repositories/taskRepository';
+import type { TaskStatus, TaskPriority } from '@lib/supabase/types';
+import { canCreateTasks, type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+const role = (user.role ?? 'miembro') as TenantRole;
+// ── RBAC: clientes no acceden a tareas directamente
+if (role === 'cliente') return Astro.redirect('/app');
+
+const showCreateTask = canCreateTasks(role);
+
+// ── Query params ──────────────────────────────────────────
+const url = new URL(Astro.request.url);
+const statusParam = url.searchParams.get('status') ?? '';
+const priorityParam = url.searchParams.get('priority') ?? '';
+const search = url.searchParams.get('q')?.trim() ?? '';
+const pageParam = parseInt(url.searchParams.get('page') ?? '1', 10);
+const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
+const pageSize = 20;
+
+const filters: { status?: TaskStatus; priority?: TaskPriority; search?: string } = {};
+if (VALID_STATUSES.includes(statusParam as TaskStatus)) filters.status = statusParam as TaskStatus;
+if (VALID_PRIORITIES.includes(priorityParam as TaskPriority)) filters.priority = priorityParam as TaskPriority;
+if (search) filters.search = search;
+
+// ── Data ──────────────────────────────────────────────────
+let result: PaginatedTasks = { data: [], total: 0, page, pageSize };
+let fetchError: string | null = null;
+
+try {
+  result = await listTasks(supabase, user.tenant_id, filters, { page, pageSize });
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar tareas.';
+}
+
+// Fetch projects for "Create Task" dropdown
+let projects: { id: string; name: string }[] = [];
+try {
+  const { data } = await supabase
+    .from('projects')
+    .select('id, name')
+    .eq('tenant_id', user.tenant_id)
+    .order('name');
+  projects = data ?? [];
+} catch {}
+
+const totalPages = Math.ceil(result.total / pageSize);
+
+// ── Helpers ───────────────────────────────────────────────
+const statusLabels: Record<string, string> = {
+  todo: 'Pendiente',
+  in_progress: 'En progreso',
+  done: 'Hecha',
+  blocked: 'Bloqueada',
+  cancelled: 'Cancelada',
+};
+const statusColors: Record<string, string> = {
+  todo: '#94a3b8',
+  in_progress: '#3b82f6',
+  done: '#22c55e',
+  blocked: '#ef4444',
+  cancelled: '#6b7280',
+};
+const priorityLabels: Record<string, string> = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+  urgent: 'Urgente',
+};
+const priorityColors: Record<string, string> = {
+  low: '#94a3b8',
+  medium: '#3b82f6',
+  high: '#f59e0b',
+  urgent: '#ef4444',
+};
+
+function buildUrl(params: Record<string, string>): string {
+  const sp = new URLSearchParams();
+  const merged = { status: statusParam, priority: priorityParam, q: search, page: String(page), ...params };
+  for (const [k, v] of Object.entries(merged)) {
+    if (v) sp.set(k, v);
+  }
+  return `/app/tasks?${sp.toString()}`;
+}
+
+function formatDate(d: string | null): string {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+}
+---
+
+<AppLayout title="Tareas" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <div class="page-header animate-fade-in-up">
+      <h1 class="page-title gradient-text">Tareas</h1>
+      <div class="create-task-wrap">
+        {showCreateTask && (
+          <button type="button" class="btn-create" id="btn-create-task">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Crear Tarea
+          </button>
+        )}
+        {showCreateTask && (
+          <div class="create-dropdown" id="project-dropdown" hidden>
+          <p class="dropdown-label">Selecciona un proyecto</p>
+          {projects.length === 0 ? (
+            <p class="dropdown-empty">No hay proyectos disponibles</p>
+          ) : (
+            <ul class="dropdown-list">
+              {projects.map((p) => (
+                <li><a href={`/app/projects/${p.id}/tasks#create`} class="dropdown-item">{p.name}</a></li>
+              ))}
+            </ul>
+          )}
+        </div>
+        )}
+      </div>
+    </div>
+
+    {/* ── Filters ────────────────────────────────────────── */}
+    <form class="filters-bar animate-fade-in-up" style="animation-delay:80ms" method="get" action="/app/tasks">
+      <input
+        type="search"
+        name="q"
+        value={search}
+        placeholder="Buscar tarea…"
+        class="search-input"
+      />
+      <select name="status" class="filter-select">
+        <option value="">Estado</option>
+        {VALID_STATUSES.map((s) => (
+          <option value={s} selected={filters.status === s}>{statusLabels[s]}</option>
+        ))}
+      </select>
+      <select name="priority" class="filter-select">
+        <option value="">Prioridad</option>
+        {VALID_PRIORITIES.map((p) => (
+          <option value={p} selected={filters.priority === p}>{priorityLabels[p]}</option>
+        ))}
+      </select>
+      <button type="submit" class="btn-secondary">Filtrar</button>
+      {(filters.status || filters.priority || search) && (
+        <a href="/app/tasks" class="clear-link">Limpiar</a>
+      )}
+    </form>
+
+    {/* ── Content ─────────────────────────────────────────── */}
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p>{fetchError}</p>
+        <a href="/app/tasks">Reintentar</a>
+      </div>
+    ) : result.data.length === 0 ? (
+      <div class="empty-state">
+        <p class="empty-title">No hay tareas</p>
+        <p class="empty-detail">
+          {search || filters.status || filters.priority
+            ? 'No se encontraron tareas con los filtros seleccionados.'
+            : 'Aún no hay tareas en tu organización.'}
+        </p>
+      </div>
+    ) : (
+      <>
+        <div class="task-table-wrap">
+          <table class="task-table">
+            <thead>
+              <tr>
+                <th>Tarea</th>
+                <th>Proyecto</th>
+                <th>Estado</th>
+                <th>Prioridad</th>
+                <th>Asignado</th>
+                <th>Vence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.data.map((t) => (
+                <tr>
+                  <td class="cell-title">
+                    <a href={`/app/tasks/${t.id}`} class="task-link">{t.title}</a>
+                  </td>
+                  <td>
+                    <a href={`/app/projects/${t.project_id}/tasks`} class="project-link">
+                      {t.project_name}
+                    </a>
+                  </td>
+                  <td>
+                    <span class="badge" style={`--badge-color:${statusColors[t.status]}`}>
+                      {statusLabels[t.status]}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="badge" style={`--badge-color:${priorityColors[t.priority]}`}>
+                      {priorityLabels[t.priority]}
+                    </span>
+                  </td>
+                  <td class="cell-assignee">{t.assignee_name ?? '—'}</td>
+                  <td class="cell-date">{formatDate(t.due_date)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* ── Pagination ──────────────────────────────────── */}
+        {totalPages > 1 && (
+          <nav class="pagination" aria-label="Paginación">
+            {page > 1 && (
+              <a href={buildUrl({ page: String(page - 1) })} class="page-link">← Anterior</a>
+            )}
+            <span class="page-info">Página {page} de {totalPages} ({result.total} tareas)</span>
+            {page < totalPages && (
+              <a href={buildUrl({ page: String(page + 1) })} class="page-link">Siguiente →</a>
+            )}
+          </nav>
+        )}
+      </>
+    )}
+  </div>
+</AppLayout>
+
+<style>
+  .page-wrapper {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .page-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    margin: 0;
+  }
+
+  /* ── Create Task Button + Dropdown ──────────────── */
+  .create-task-wrap {
+    position: relative;
+  }
+  .btn-create {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #0a0a12;
+    background: linear-gradient(135deg, var(--color-primary), #b8cc00);
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    white-space: nowrap;
+  }
+  .btn-create:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(212,230,0,0.3);
+  }
+  .btn-create:active {
+    transform: translateY(0);
+  }
+  .create-dropdown {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    min-width: 240px;
+    max-height: 320px;
+    overflow-y: auto;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    z-index: 50;
+    animation: scaleIn 0.2s ease-out both;
+    padding: 0.5rem;
+  }
+  .dropdown-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.4rem 0.6rem 0.3rem;
+    margin: 0;
+  }
+  .dropdown-empty {
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+    padding: 0.75rem 0.6rem;
+    margin: 0;
+  }
+  .dropdown-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .dropdown-item {
+    display: block;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.85rem;
+    color: var(--color-text);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .dropdown-item:hover {
+    background: var(--color-surface-alt);
+    color: var(--color-primary);
+  }
+
+  /* ── Filters ────────────────────────────────────────── */
+  .filters-bar {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+  .search-input {
+    flex: 1 1 14rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(212,230,0,0.12);
+  }
+  .filter-select {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    transition: border-color 0.2s;
+  }
+  .filter-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+  .clear-link {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  .clear-link:hover { color: var(--color-primary); }
+
+  /* ── Table ──────────────────────────────────────────── */
+  .task-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    animation: fadeInUp 0.45s ease-out both;
+    animation-delay: 150ms;
+  }
+  .task-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .task-table th {
+    text-align: left;
+    padding: 0.75rem 0.85rem;
+    font-weight: 600;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    background: var(--color-surface-alt);
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+  }
+  .task-table td {
+    padding: 0.7rem 0.85rem;
+    border-bottom: 1px solid rgba(30,30,48,0.6);
+    vertical-align: middle;
+    transition: background-color 0.15s;
+  }
+  .task-table tbody tr {
+    transition: background-color 0.15s;
+  }
+  .task-table tbody tr:hover {
+    background: rgba(212,230,0,0.03);
+  }
+  .cell-title {
+    font-weight: 500;
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .task-link {
+    color: var(--color-text);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  .task-link:hover {
+    color: var(--color-primary);
+  }
+  .cell-assignee {
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+  .cell-date {
+    white-space: nowrap;
+    color: var(--color-text-muted);
+  }
+  .project-link {
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+    transition: opacity 0.15s;
+  }
+  .project-link:hover { opacity: 0.8; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--badge-color) 14%, transparent);
+    color: var(--badge-color);
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+
+  /* ── Pagination ─────────────────────────────────────── */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 1.25rem 0;
+    animation: fadeIn 0.4s ease-out both;
+    animation-delay: 250ms;
+  }
+  .page-link {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-decoration: none;
+    padding: 0.4rem 0.8rem;
+    border-radius: var(--radius-md);
+    transition: background-color 0.15s;
+  }
+  .page-link:hover {
+    background: rgba(212,230,0,0.08);
+  }
+  .page-info {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  /* ── Shared ─────────────────────────────────────────── */
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+  .btn-secondary:hover {
+    border-color: var(--color-primary);
+    background: rgba(212,230,0,0.06);
+  }
+  .empty-state {
+    text-align: center;
+    padding: 4rem 1rem;
+    animation: fadeInUp 0.45s ease-out both;
+  }
+  .empty-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: var(--color-text);
+  }
+  .empty-detail {
+    color: var(--color-text-muted);
+    margin-bottom: 1.5rem;
+  }
+  .error-banner {
+    background: rgba(239,68,68,0.08);
+    border: 1px solid rgba(239,68,68,0.25);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    color: #fca5a5;
+  }
+  .error-banner a {
+    font-weight: 600;
+    color: var(--color-primary);
+    margin-left: 0.5rem;
+  }
+</style>
+
+<script>
+  const btn = document.getElementById('btn-create-task');
+  const dropdown = document.getElementById('project-dropdown');
+  if (btn && dropdown) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.hidden = !dropdown.hidden;
+    });
+    document.addEventListener('click', () => { dropdown.hidden = true; });
+    dropdown.addEventListener('click', (e) => e.stopPropagation());
+  }
+</script>

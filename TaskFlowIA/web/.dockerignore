@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+.git
+.github
+*.md
+playwright-report
+test-results
+e2e
+src/**/*.test.ts
+src/__tests__

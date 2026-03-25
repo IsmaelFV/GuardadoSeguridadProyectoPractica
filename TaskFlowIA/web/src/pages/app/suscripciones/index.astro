@@ -1,0 +1,347 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import type { User } from '@lib/supabase/types';
+import { type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+// ── RBAC: solo admins acceden a suscripciones
+if ((user.role ?? 'miembro') as TenantRole === 'cliente') {
+  return Astro.redirect('/app');
+}
+
+// ── Data ──────────────────────────────────────────────────
+const plans = [
+  {
+    key: 'free',
+    name: 'GRATUITO (FREE)',
+    price: '0 €/mes',
+    badge: 'PLAN ACTUAL',
+    features: [
+      'Hasta 5 miembros',
+      '3 proyectos activos',
+      'Tareas ilimitadas',
+      'Dashboard básico',
+      'Soporte comunitario',
+    ],
+  },
+  {
+    key: 'pro',
+    name: 'PROFESIONAL (PRO)',
+    price: '24 €/mes',
+    features: [
+      'Miembros ilimitados',
+      'Proyectos ilimitados',
+      'Reportes avanzados',
+      'Flujos de aprobación',
+      'Exportaciones con marca',
+      'Integraciones premium',
+      'Soporte prioritario',
+    ],
+  },
+  {
+    key: 'enterprise',
+    name: 'EMPRESARIAL (ENTERPRISE)',
+    price: '89 €/mes',
+    features: [
+      'Todo lo de Pro',
+      'SSO / SAML',
+      'Auditoría avanzada',
+      'SLA garantizado',
+      'Gestor de cuenta dedicado',
+      'API personalizada',
+      'Facturación centralizada',
+    ],
+  },
+];
+
+const currentPlan = 'free'; // Aquí irá obtenido del tenant
+---
+
+<AppLayout title="Suscripciones" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <!-- ── Breadcrumb ──────────────────────────────────── -->
+    <nav class="breadcrumb" aria-label="Migas de pan">
+      <a href="/app">Dashboard</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Suscripciones</span>
+    </nav>
+
+    <!-- ── Header ──────────────────────────────────────── -->
+    <h1 class="page-title">Niveles de Suscripción</h1>
+    <p class="page-subtitle">
+      Gestiona el plan de tu empresa. El plan actual determina los límites y funcionalidades disponibles.
+    </p>
+
+    <!-- ── Plans Grid ──────────────────────────────────── -->
+    <div class="plans-grid">
+      {plans.map((plan) => (
+        <div 
+          class={`plan-card ${currentPlan === plan.key ? 'is-current' : ''}`}
+          data-plan-key={plan.key}
+        >
+          {/* ── Current Plan Badge ──────────────────────── */}
+          {currentPlan === plan.key && (
+            <div class="plan-badge">PLAN ACTUAL</div>
+          )}
+
+          {/* ── Plan Header ─────────────────────────────── */}
+          <div class="plan-header">
+            <h2 class="plan-name">{plan.name}</h2>
+            <div class="plan-price">{plan.price}</div>
+          </div>
+
+          {/* ── Divider ─────────────────────────────────── */}
+          <div class="plan-divider"></div>
+
+          {/* ── Features List ───────────────────────────── */}
+          <ul class="plan-features">
+            {plan.features.map((feature) => (
+              <li class="feature-item">
+                <svg class="feature-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>{feature}</span>
+              </li>
+            ))}
+          </ul>
+
+          {/* ── Action Button ───────────────────────────── */}
+          <div class="plan-action">
+            {currentPlan === plan.key ? (
+              <button class="btn btn-outline" disabled>
+                PLAN ACTUAL
+              </button>
+            ) : (
+              <button 
+                class="btn btn-primary change-plan-btn"
+                data-plan-key={plan.key}
+                data-plan-name={plan.name}
+              >
+                CAMBIAR PLAN
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</AppLayout>
+
+<style>
+  /* ── Page Layout ─────────────────────────────────── */
+  .page-wrapper {
+    padding: 2rem;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .breadcrumb {
+    display: flex;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    margin-bottom: 2rem;
+  }
+
+  .breadcrumb a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--color-text-primary);
+  }
+
+  .page-title {
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin-bottom: 0.5rem;
+    letter-spacing: 0;
+  }
+
+  .page-subtitle {
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    margin-bottom: 3rem;
+  }
+
+  /* ── Plans Grid ──────────────────────────────────── */
+  .plans-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    margin-top: 3rem;
+  }
+
+  @media (max-width: 768px) {
+    .plans-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ── Plan Card ───────────────────────────────────── */
+  .plan-card {
+    display: flex;
+    flex-direction: column;
+    padding: 2rem;
+    border: 1px solid var(--color-stroke);
+    border-radius: 0.75rem;
+    background-color: var(--color-panel);
+    transition: all 0.3s;
+    position: relative;
+  }
+
+  .plan-card.is-current {
+    border-color: var(--color-accent);
+    border-width: 2px;
+  }
+
+  .plan-card.is-current::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background-color: var(--color-accent);
+    border-radius: 0.75rem 0 0 0.75rem;
+  }
+
+  .plan-badge {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 0.25rem 0.5rem;
+    margin-bottom: 0.5rem;
+    background-color: var(--color-accent);
+    color: var(--color-text-on-accent);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    border-radius: 0.25rem;
+  }
+
+  /* ── Plan Header ─────────────────────────────────── */
+  .plan-header {
+    margin-bottom: 1.5rem;
+  }
+
+  .plan-name {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    letter-spacing: 0.8px;
+    margin-bottom: 0.5rem;
+  }
+
+  .plan-price {
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+  }
+
+  /* ── Divider ─────────────────────────────────────── */
+  .plan-divider {
+    height: 1px;
+    background-color: var(--color-stroke);
+    margin: 1.5rem 0;
+  }
+
+  /* ── Features List ───────────────────────────────── */
+  .plan-features {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem 0;
+    flex-grow: 1;
+  }
+
+  .feature-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  .feature-icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    color: var(--color-text-muted);
+  }
+
+  .plan-card.is-current .feature-icon {
+    color: var(--color-done);
+  }
+
+  /* ── Action Button ───────────────────────────────── */
+  .plan-action {
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 0.875rem 1rem;
+    border: none;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+
+  .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background-color: var(--color-accent);
+    color: var(--color-text-on-accent);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-accent);
+    opacity: 0.9;
+  }
+
+  .btn-outline {
+    background-color: transparent;
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-stroke);
+  }
+
+  .btn-outline:hover:not(:disabled) {
+    background-color: var(--color-panel);
+    border-color: var(--color-text-muted);
+  }
+</style>
+
+<script>
+  // ── Plan Change Handlers ─────────────────────────────────
+  document.querySelectorAll('.change-plan-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const planKey = (e.target as HTMLElement).getAttribute('data-plan-key');
+      const planName = (e.target as HTMLElement).getAttribute('data-plan-name');
+
+      if (confirm(`¿Quieres cambiar al plan ${planName}?`)) {
+        // Aquí irá la lógica para cambiar el plan
+        console.log(`Cambiar plan a: ${planKey}`);
+        // TODO: Implementar cambio de plan vía API
+      }
+    });
+  });
+</script>

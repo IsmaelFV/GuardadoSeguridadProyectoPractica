@@ -1,0 +1,424 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import StatCard from '@components/dashboard/StatCard.astro';
+import TaskSummary from '@components/dashboard/TaskSummary.astro';
+import ActivityFeed from '@components/dashboard/ActivityFeed.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import {
+  getDashboardStats,
+  getTaskBreakdown,
+  getRecentActivity,
+} from '@lib/repositories/dashboardRepository';
+import type { DashboardStats, TaskBreakdown, RecentActivityItem } from '@lib/repositories/dashboardRepository';
+import {
+  canManageMembers,
+  canLogTime,
+  canManageCompany,
+  canViewAdvancedReports,
+  canCreateProjects,
+  ROLE_LABELS,
+  type TenantRole,
+} from '@lib/auth/permissions';
+
+// ── Auth check ────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+
+if (!user) {
+  return Astro.redirect('/auth/login');
+}
+
+const tenantId = user.tenant_id;
+const role = (user.role ?? 'miembro') as TenantRole;
+
+// ── Icons (Lucide-style SVG paths) ────────────────────────
+const iconProjects = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+const iconTasks = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+const iconTime = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+const iconMembers = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+
+// ── Data fetching ─────────────────────────────────────────
+let stats: DashboardStats | null = null;
+let breakdown: TaskBreakdown | null = null;
+let activity: RecentActivityItem[] = [];
+let fetchError: string | null = null;
+
+try {
+  [stats, breakdown, activity] = await Promise.all([
+    getDashboardStats(supabase, tenantId),
+    getTaskBreakdown(supabase, tenantId),
+    getRecentActivity(supabase, tenantId, 10),
+  ]);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar datos del dashboard.';
+}
+
+function formatMinutes(m: number): string {
+  if (m === 0) return '0h';
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  if (h === 0) return `${rem}m`;
+  if (rem === 0) return `${h}h`;
+  return `${h}h ${rem}m`;
+}
+---
+
+<AppLayout title="Dashboard" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="dashboard-wrapper">
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p class="error-title">Error al cargar el dashboard</p>
+        <p class="error-detail">{fetchError}</p>
+        <a href="/app" class="error-retry">Reintentar</a>
+      </div>
+    ) : stats ? (
+      <div class="dashboard">
+        <div class="dashboard-greeting-row">
+          <p class="dashboard-greeting">
+            Hola, {user.name?.split(' ')[0] ?? 'Usuario'} <span class="greeting-wave">👋</span>
+          </p>
+          <span class="role-badge">{ROLE_LABELS[role]}</span>
+        </div>
+
+        <!-- Stat cards grid — filtered by role -->
+        <div class="stat-grid">
+          <StatCard
+            label="Proyectos activos"
+            value={stats.activeProjects}
+            icon={iconProjects}
+            href="/app/projects"
+          />
+          {role !== 'cliente' && (
+            <StatCard
+              label="Tareas totales"
+              value={stats.totalTasks}
+              icon={iconTasks}
+              href="/app/tasks"
+            />
+          )}
+          {role !== 'cliente' && (
+            <StatCard
+              label="Completadas"
+              value={stats.completedTasks}
+              icon={iconTasks}
+            />
+          )}
+          {canLogTime(role) && (
+            <StatCard
+              label="Tiempo registrado"
+              value={formatMinutes(stats.trackedMinutes)}
+              icon={iconTime}
+              href="/app/time"
+            />
+          )}
+          {canManageMembers(role) && (
+            <StatCard
+              label="Miembros activos"
+              value={stats.activeMembers}
+              icon={iconMembers}
+              href="/app/members"
+            />
+          )}
+          {canCreateProjects(role) && (
+            <StatCard
+              label="Total proyectos"
+              value={stats.totalProjects}
+              icon={iconProjects}
+            />
+          )}
+        </div>
+
+        <!-- Two-column lower section -->
+        <div class="dashboard-columns">
+          <div class="dashboard-col dashboard-col--main">
+            {breakdown && (
+              <div class="dashboard-panel">
+                <div class="panel-header">
+                  <h2 class="panel-title">Tablero de Tareas</h2>
+                  <a href="/app/tasks" class="panel-link">Ver todo</a>
+                </div>
+                <TaskSummary
+                  todo={breakdown.todo}
+                  inProgress={breakdown.in_progress}
+                  done={breakdown.done}
+                  blocked={breakdown.blocked}
+                />
+              </div>
+            )}
+
+            <!-- Sprint Status -->
+            {breakdown && (
+              <div class="dashboard-panel sprint-panel">
+                <div class="panel-header">
+                  <h2 class="panel-title">Estado del Sprint</h2>
+                </div>
+                <div class="sprint-content">
+                  <div class="sprint-ring">
+                    <svg viewBox="0 0 120 120" class="ring-svg">
+                      <circle cx="60" cy="60" r="50" fill="none" stroke="var(--color-border)" stroke-width="8" />
+                      <circle cx="60" cy="60" r="50" fill="none" stroke="var(--color-primary)" stroke-width="8"
+                        stroke-dasharray={`${(breakdown.done / (breakdown.todo + breakdown.in_progress + breakdown.done + breakdown.blocked || 1)) * 314} 314`}
+                        stroke-linecap="round" transform="rotate(-90 60 60)" />
+                    </svg>
+                    <div class="ring-label">
+                      <span class="ring-value">{breakdown.done + breakdown.in_progress + breakdown.todo + breakdown.blocked}</span>
+                      <span class="ring-text">Tareas</span>
+                    </div>
+                  </div>
+                  <div class="sprint-stats">
+                    <div class="sprint-stat">
+                      <span class="sprint-dot sprint-dot--done"></span>
+                      <span class="sprint-stat-label">Completadas</span>
+                      <span class="sprint-stat-value">{breakdown.done}</span>
+                    </div>
+                    <div class="sprint-stat">
+                      <span class="sprint-dot sprint-dot--progress"></span>
+                      <span class="sprint-stat-label">En progreso</span>
+                      <span class="sprint-stat-value">{breakdown.in_progress}</span>
+                    </div>
+                    <div class="sprint-stat">
+                      <span class="sprint-dot sprint-dot--todo"></span>
+                      <span class="sprint-stat-label">Pendientes</span>
+                      <span class="sprint-stat-value">{breakdown.todo}</span>
+                    </div>
+                    {breakdown.blocked > 0 && (
+                      <div class="sprint-stat">
+                        <span class="sprint-dot sprint-dot--blocked"></span>
+                        <span class="sprint-stat-label">Bloqueadas</span>
+                        <span class="sprint-stat-value">{breakdown.blocked}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          <div class="dashboard-col">
+            <div class="dashboard-panel">
+              <div class="panel-header">
+                <h2 class="panel-title">Actividad Reciente</h2>
+              </div>
+              <ActivityFeed items={activity} />
+            </div>
+          </div>
+        </div>
+      </div>
+    ) : null}
+  </div>
+</AppLayout>
+
+<style>
+  .dashboard-wrapper {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding: 1.5rem 0;
+  }
+
+  .dashboard-greeting-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .dashboard-greeting {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--color-text);
+  }
+
+  .role-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-radius: 9999px;
+    background: rgba(212, 230, 0, 0.12);
+    color: var(--color-primary);
+    border: 1px solid rgba(212, 230, 0, 0.25);
+  }
+
+  .greeting-wave {
+    font-size: 1.25rem;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .dashboard-columns {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 1.5rem;
+  }
+
+  .dashboard-col--main {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  @media (max-width: 768px) {
+    .dashboard-columns {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .dashboard-panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .panel-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0;
+  }
+
+  .panel-link {
+    font-size: 0.75rem;
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .panel-link:hover {
+    text-decoration: underline;
+  }
+
+  /* Sprint panel */
+  .sprint-content {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .sprint-ring {
+    position: relative;
+    width: 7.5rem;
+    height: 7.5rem;
+    flex-shrink: 0;
+  }
+
+  .ring-svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .ring-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-text);
+    line-height: 1;
+  }
+
+  .ring-text {
+    font-size: 0.6875rem;
+    color: var(--color-text-muted);
+    margin-top: 0.125rem;
+  }
+
+  .sprint-stats {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .sprint-stat {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .sprint-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .sprint-dot--done     { background: var(--color-primary); }
+  .sprint-dot--progress { background: #3b82f6; }
+  .sprint-dot--todo     { background: var(--color-text-muted); }
+  .sprint-dot--blocked  { background: var(--color-danger); }
+
+  .sprint-stat-label {
+    flex: 1;
+    color: var(--color-text-muted);
+  }
+
+  .sprint-stat-value {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  /* Error banner */
+  .error-banner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3rem 1.5rem;
+    min-height: 40vh;
+    gap: 0.5rem;
+  }
+
+  .error-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .error-detail {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    max-width: 24rem;
+  }
+
+  .error-retry {
+    margin-top: 0.75rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-primary);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .error-retry:hover {
+    background: var(--color-surface);
+    border-color: var(--color-primary);
+  }
+</style>

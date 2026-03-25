@@ -1,0 +1,83 @@
+---
+/**
+ * Reusable AI action button with loading state.
+ * Emits a custom event on success, shows inline error on failure.
+ */
+interface Props {
+  /** API endpoint to POST to */
+  endpoint: string;
+  /** JSON payload (will be stringified) */
+  payload: Record<string, unknown>;
+  /** Button label */
+  label: string;
+  /** Optional variant */
+  variant?: 'primary' | 'secondary';
+  /** Optional CSS class */
+  class?: string;
+}
+
+const { endpoint, payload, label, variant = 'secondary', class: cls = '' } = Astro.props;
+const btnId = `ai-btn-${Math.random().toString(36).slice(2, 9)}`;
+---
+
+<button
+  id={btnId}
+  class:list={['ai-action-btn', `ai-action-btn--${variant}`, cls]}
+  data-endpoint={endpoint}
+  data-payload={JSON.stringify(payload)}
+  type="button"
+>
+  <svg class="ai-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
+    <path d="M10 1l2.39 4.84L17.27 7l-3.64 3.54.86 5.01L10 13.27l-4.49 2.28.86-5.01L2.73 7l4.88-1.16L10 1z"/>
+  </svg>
+  <span class="ai-btn-label">{label}</span>
+  <span class="ai-spinner" aria-hidden="true"></span>
+</button>
+
+<style>
+  .ai-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--color-border, #d1d5db);
+    background: var(--color-surface, #fff);
+    color: var(--color-text, #1f2937);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .ai-action-btn:hover:not(:disabled) {
+    border-color: var(--color-primary, #6366f1);
+    color: var(--color-primary, #6366f1);
+  }
+  .ai-action-btn--primary {
+    background: var(--color-primary, #6366f1);
+    color: #fff;
+    border-color: var(--color-primary, #6366f1);
+  }
+  .ai-action-btn--primary:hover:not(:disabled) {
+    filter: brightness(1.1);
+    color: #fff;
+  }
+  .ai-action-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .ai-icon { flex-shrink: 0; }
+  .ai-spinner {
+    display: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: ai-spin 0.6s linear infinite;
+  }
+  .ai-action-btn[data-loading="true"] .ai-spinner { display: inline-block; }
+  .ai-action-btn[data-loading="true"] .ai-icon { display: none; }
+  @keyframes ai-spin { to { transform: rotate(360deg); } }
+</style>

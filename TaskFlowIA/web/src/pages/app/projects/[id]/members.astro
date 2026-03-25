@@ -1,0 +1,466 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { getProject } from '@lib/repositories/projectRepository';
+import { getMembersWithUsers, getAvailableUsers } from '@lib/repositories/projectMembersRepository';
+import type { Project, ProjectRole } from '@lib/supabase/types';
+import type { MemberWithUser } from '@lib/repositories/projectMembersRepository';
+import { canManageMembers, type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+if (!canManageMembers((user.role ?? 'miembro') as TenantRole)) return Astro.redirect('/app');
+
+// ── Load project ──────────────────────────────────────────
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/app/projects');
+
+let project: Project | null = null;
+let members: MemberWithUser[] = [];
+let availableUsers: { id: string; name: string; email: string }[] = [];
+let fetchError: string | null = null;
+
+try {
+  project = await getProject(supabase, user.tenant_id, id);
+  if (project) {
+    [members, availableUsers] = await Promise.all([
+      getMembersWithUsers(supabase, user.tenant_id, id),
+      getAvailableUsers(supabase, user.tenant_id, id),
+    ]);
+  }
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar el proyecto.';
+}
+
+if (!project && !fetchError) {
+  return Astro.redirect('/app/projects');
+}
+
+const roleLabels: Record<string, string> = {
+  owner: 'Propietario',
+  manager: 'Gestor',
+  member: 'Miembro',
+  viewer: 'Observador',
+};
+
+const roles: ProjectRole[] = ['owner', 'manager', 'member', 'viewer'];
+---
+
+<AppLayout title={project ? `Miembros: ${project.name}` : 'Proyecto no encontrado'} userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Navegación">
+      <a href="/app/projects">← Proyectos</a>
+    </nav>
+
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p>{fetchError}</p>
+        <a href="/app/projects">Volver</a>
+      </div>
+    ) : project ? (
+      <>
+        {/* ── Header ─────────────────────────────────────── */}
+        <div class="detail-header">
+          <h1 class="page-title">{project.name}</h1>
+        </div>
+
+        {/* ── Tabs ───────────────────────────────────────── */}
+        <nav class="detail-tabs" aria-label="Secciones del proyecto">
+          <a href={`/app/projects/${project.id}`} class="tab">Detalle</a>
+          <a href={`/app/projects/${project.id}/tasks`} class="tab">Tareas</a>
+          <a href={`/app/projects/${project.id}/members`} class="tab active">Miembros</a>
+          <a href={`/app/projects/${project.id}/edit`} class="tab">Editar</a>
+        </nav>
+
+        {/* ── Add member form ────────────────────────────── */}
+        <section class="section">
+          <h2 class="section-title">Agregar miembro</h2>
+          <div id="add-error" class="form-error" role="alert" hidden></div>
+          <div id="add-success" class="form-success" role="status" hidden></div>
+
+          {availableUsers.length === 0 ? (
+            <p class="empty-hint">Todos los usuarios del equipo ya son miembros de este proyecto.</p>
+          ) : (
+            <form id="add-member-form" class="add-form" novalidate>
+              <input type="hidden" id="project-id" value={project.id} />
+              <div class="add-row">
+                <select id="add-user" required>
+                  <option value="">Seleccionar usuario…</option>
+                  {availableUsers.map((u) => (
+                    <option value={u.id}>{u.name} ({u.email})</option>
+                  ))}
+                </select>
+                <select id="add-role">
+                  {roles.map((r) => (
+                    <option value={r} selected={r === 'member'}>{roleLabels[r]}</option>
+                  ))}
+                </select>
+                <button type="submit" class="btn-primary" id="btn-add">Agregar</button>
+              </div>
+            </form>
+          )}
+        </section>
+
+        {/* ── Current members ────────────────────────────── */}
+        <section class="section">
+          <h2 class="section-title">Miembros actuales ({members.length})</h2>
+
+          {members.length === 0 ? (
+            <p class="empty-hint">No hay miembros asignados.</p>
+          ) : (
+            <div class="member-list">
+              {members.map((m) => (
+                <div class="member-row" data-user-id={m.user_id}>
+                  <div class="member-avatar">{m.user_name.charAt(0).toUpperCase()}</div>
+                  <div class="member-info">
+                    <span class="member-name">{m.user_name}</span>
+                    <span class="member-email">{m.user_email}</span>
+                  </div>
+                  <select class="role-select" data-user-id={m.user_id} data-current-role={m.project_role}>
+                    {roles.map((r) => (
+                      <option value={r} selected={m.project_role === r}>{roleLabels[r]}</option>
+                    ))}
+                  </select>
+                  <button
+                    class="btn-danger btn-remove"
+                    data-user-id={m.user_id}
+                    data-user-name={m.user_name}
+                    type="button"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </>
+    ) : null}
+  </div>
+</AppLayout>
+
+<script>
+  const projectId = (document.getElementById('project-id') as HTMLInputElement | null)?.value;
+
+  // ── Add member ─────────────────────────────────────────
+  const addForm = document.getElementById('add-member-form') as HTMLFormElement | null;
+  if (addForm && projectId) {
+    const addError = document.getElementById('add-error') as HTMLDivElement;
+    const addSuccess = document.getElementById('add-success') as HTMLDivElement;
+    const btnAdd = document.getElementById('btn-add') as HTMLButtonElement;
+
+    addForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      addError.hidden = true;
+      addSuccess.hidden = true;
+
+      const userId = (document.getElementById('add-user') as HTMLSelectElement).value;
+      const role = (document.getElementById('add-role') as HTMLSelectElement).value;
+
+      if (!userId) {
+        addError.textContent = 'Selecciona un usuario.';
+        addError.hidden = false;
+        return;
+      }
+
+      btnAdd.disabled = true;
+      btnAdd.textContent = 'Agregando…';
+
+      try {
+        const res = await fetch('/api/projects/members/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_id: projectId, user_id: userId, role }),
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Error al agregar miembro');
+        }
+
+        addSuccess.textContent = 'Miembro agregado correctamente.';
+        addSuccess.hidden = false;
+        setTimeout(() => location.reload(), 800);
+      } catch (err) {
+        addError.textContent = err instanceof Error ? err.message : 'Error inesperado';
+        addError.hidden = false;
+      } finally {
+        btnAdd.disabled = false;
+        btnAdd.textContent = 'Agregar';
+      }
+    });
+  }
+
+  // ── Change role ────────────────────────────────────────
+  if (projectId) {
+    document.querySelectorAll<HTMLSelectElement>('.role-select').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        const userId = sel.dataset.userId!;
+        const newRole = sel.value;
+        const prevRole = sel.dataset.currentRole!;
+
+        try {
+          const res = await fetch('/api/projects/members/role', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ project_id: projectId, user_id: userId, role: newRole }),
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'Error al cambiar rol');
+          }
+
+          sel.dataset.currentRole = newRole;
+        } catch {
+          sel.value = prevRole;
+          alert('No se pudo cambiar el rol. Verifica tus permisos.');
+        }
+      });
+    });
+
+    // ── Remove member ──────────────────────────────────────
+    document.querySelectorAll<HTMLButtonElement>('.btn-remove').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const userId = btn.dataset.userId!;
+        const userName = btn.dataset.userName ?? 'este miembro';
+
+        if (!confirm(`¿Eliminar a ${userName} del proyecto?`)) return;
+
+        btn.disabled = true;
+        btn.textContent = 'Eliminando…';
+
+        try {
+          const res = await fetch('/api/projects/members/remove', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ project_id: projectId, user_id: userId }),
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'Error al eliminar miembro');
+          }
+
+          const row = btn.closest('.member-row');
+          row?.remove();
+        } catch {
+          alert('No se pudo eliminar el miembro. Verifica tus permisos.');
+          btn.disabled = false;
+          btn.textContent = 'Eliminar';
+        }
+      });
+    });
+  }
+</script>
+
+<style>
+  .page-wrapper {
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .breadcrumb { margin-bottom: 1rem; }
+  .breadcrumb a {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+  .breadcrumb a:hover { color: var(--color-primary); }
+
+  .detail-header {
+    margin-bottom: 1rem;
+  }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  /* ── Tabs ───────────────────────────────────────────── */
+  .detail-tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 1.5rem;
+  }
+  .tab {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--color-text); }
+  .tab.active {
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+  }
+
+  /* ── Section ────────────────────────────────────────── */
+  .section { margin-bottom: 2rem; }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+  }
+
+  /* ── Add form ───────────────────────────────────────── */
+  .add-form {
+    margin-bottom: 1.5rem;
+  }
+  .add-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .add-row select {
+    flex: 1 1 10rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+  .add-row select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  }
+
+  /* ── Member list ────────────────────────────────────── */
+  .member-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .member-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    flex-wrap: wrap;
+  }
+  .member-avatar {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .member-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .member-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .member-email {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+  .role-select {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8125rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .role-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+
+  /* ── Buttons ────────────────────────────────────────── */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--color-primary);
+    border: none;
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--color-primary-dark); }
+  .btn-danger {
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #dc2626;
+    background: transparent;
+    border: 1px solid #fca5a5;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-danger:hover {
+    background: #fef2f2;
+  }
+  .btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .empty-hint {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+  .form-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1rem;
+    color: #991b1b;
+    font-size: 0.875rem;
+    margin-bottom: 0.75rem;
+  }
+  .form-success {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1rem;
+    color: #166534;
+    font-size: 0.875rem;
+    margin-bottom: 0.75rem;
+  }
+  .error-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    color: #991b1b;
+  }
+  .error-banner a {
+    font-weight: 600;
+    color: var(--color-primary);
+    margin-left: 0.5rem;
+  }
+</style>

@@ -1,0 +1,266 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+// ── RBAC: solo admin_empresa y jefe_proyecto acceden a IA
+const role = (user.role ?? 'miembro') as TenantRole;
+if (role !== 'admin_empresa' && role !== 'jefe_proyecto') {
+  return Astro.redirect('/app');
+}
+---
+
+<AppLayout title="Asistente IA" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <div class="page-header">
+      <h1 class="page-title">✦ Asistente de Inteligencia Artificial</h1>
+      <p class="page-subtitle">Herramientas de IA integradas para mejorar la productividad de tu equipo.</p>
+    </div>
+
+    <div class="capabilities-grid">
+      {/* ── Estimación ───────────────────────────────────── */}
+      <div class="capability-card">
+        <div class="capability-icon" style="--icon-color: #6366f1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </div>
+        <h2 class="capability-title">Estimación de tiempo</h2>
+        <p class="capability-desc">
+          La IA analiza el título, prioridad y contexto del proyecto para sugerir una estimación
+          en minutos. Puedes aplicarla directamente al campo de estimación de la tarea.
+        </p>
+        <div class="capability-where">
+          <span class="where-label">Disponible en:</span>
+          <a href="/app/tasks" class="where-link">Detalle de tarea</a>
+        </div>
+      </div>
+
+      {/* ── Subtareas ────────────────────────────────────── */}
+      <div class="capability-card">
+        <div class="capability-icon" style="--icon-color: #8b5cf6">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+          </svg>
+        </div>
+        <h2 class="capability-title">Generación de subtareas</h2>
+        <p class="capability-desc">
+          Descompone automáticamente una tarea compleja en subtareas accionables con prioridad
+          y estimación. Revísalas y créalas en el proyecto con un clic.
+        </p>
+        <div class="capability-where">
+          <span class="where-label">Disponible en:</span>
+          <a href="/app/tasks" class="where-link">Detalle de tarea</a>
+        </div>
+      </div>
+
+      {/* ── Resumen ──────────────────────────────────────── */}
+      <div class="capability-card">
+        <div class="capability-icon" style="--icon-color: #ec4899">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+            <polyline points="10 9 9 9 8 9"/>
+          </svg>
+        </div>
+        <h2 class="capability-title">Resumen de proyecto</h2>
+        <p class="capability-desc">
+          Genera un resumen ejecutivo del estado del proyecto, destacando logros y riesgos.
+          Ideal para reportes rápidos al equipo directivo.
+        </p>
+        <div class="capability-where">
+          <span class="where-label">Disponible en:</span>
+          <a href="/app/projects" class="where-link">Detalle de proyecto</a>
+        </div>
+      </div>
+    </div>
+
+    {/* ── Info section ──────────────────────────────────── */}
+    <section class="info-section">
+      <h2 class="info-title">Cómo funciona</h2>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="info-step">1</span>
+          <div>
+            <strong>Navega al recurso</strong>
+            <p>Abre el detalle de una tarea o proyecto donde necesites asistencia IA.</p>
+          </div>
+        </div>
+        <div class="info-item">
+          <span class="info-step">2</span>
+          <div>
+            <strong>Pulsa el botón IA</strong>
+            <p>Haz clic en la acción IA correspondiente (estimar, subtareas o resumen).</p>
+          </div>
+        </div>
+        <div class="info-item">
+          <span class="info-step">3</span>
+          <div>
+            <strong>Revisa y aplica</strong>
+            <p>La IA responde en segundos. Revisa el resultado y aplícalo si estás de acuerdo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="info-section">
+      <h2 class="info-title">Privacidad y seguridad</h2>
+      <ul class="security-list">
+        <li>Los datos se procesan a través de la API de OpenAI en el servidor, nunca desde el navegador.</li>
+        <li>Solo se envían títulos de tareas, estados y metadatos; nunca archivos adjuntos ni comentarios.</li>
+        <li>La clave de API se almacena de forma segura como variable de entorno del servidor.</li>
+        <li>Todas las llamadas IA requieren autenticación y pertenencia al tenant activo.</li>
+      </ul>
+    </section>
+  </div>
+</AppLayout>
+
+<style>
+  .page-wrapper {
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .page-header {
+    margin-bottom: 2rem;
+  }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    line-height: 1.3;
+  }
+  .page-subtitle {
+    font-size: 0.9375rem;
+    color: var(--color-text-muted);
+    margin: 0.375rem 0 0;
+  }
+
+  /* ── Capabilities grid ──────────────────────────────── */
+  .capabilities-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 2.5rem;
+  }
+  .capability-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    transition: border-color 0.15s;
+  }
+  .capability-card:hover {
+    border-color: var(--color-primary);
+  }
+  .capability-icon {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--icon-color) 12%, transparent);
+    color: var(--icon-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .capability-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+  }
+  .capability-desc {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+    margin: 0;
+    flex: 1;
+  }
+  .capability-where {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+  .where-label { color: var(--color-text-muted); }
+  .where-link {
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .where-link:hover { text-decoration: underline; }
+
+  /* ── Info section ───────────────────────────────────── */
+  .info-section {
+    margin-bottom: 2rem;
+  }
+  .info-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin: 0 0 1rem;
+  }
+  .info-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .info-item {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+  .info-item p {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    line-height: 1.5;
+  }
+  .info-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.875rem;
+    flex-shrink: 0;
+  }
+  .security-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .security-list li {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    padding-left: 1.25rem;
+    position: relative;
+    line-height: 1.5;
+  }
+  .security-list li::before {
+    content: '🔒';
+    position: absolute;
+    left: 0;
+    font-size: 0.75rem;
+  }
+</style>

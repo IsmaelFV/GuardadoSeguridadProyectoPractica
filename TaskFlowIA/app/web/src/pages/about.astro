@@ -1,0 +1,62 @@
+---
+import PageLayout from '@layouts/PageLayout.astro';
+---
+
+<PageLayout
+  title="Nosotros"
+  description="Conoce el equipo detrás de TaskFlowAI y nuestra misión."
+>
+  <Fragment slot="header">
+    <h1>Sobre TaskFlowAI</h1>
+    <p class="lead">Somos un equipo apasionado por construir herramientas que hacen la vida de los equipos más fácil.</p>
+  </Fragment>
+
+  <section>
+    <h2>Nuestra misión</h2>
+    <p>
+      Creemos que los equipos deberían pasar más tiempo creando y menos tiempo
+      coordinando. TaskFlowAI centraliza todo lo que necesitas: comunicación,
+      tareas, análisis y automatizaciones, en un solo lugar.
+    </p>
+  </section>
+
+  <section>
+    <h2>Nuestros valores</h2>
+    <ul>
+      <li><strong>Simplicidad:</strong> Menos es más. Cada función existe por una razón.</li>
+      <li><strong>Transparencia:</strong> Nos comunicamos con honestidad, siempre.</li>
+      <li><strong>Velocidad:</strong> Iteramos rápido y aprendemos de nuestros usuarios.</li>
+    </ul>
+  </section>
+</PageLayout>
+
+<style>
+  .lead {
+    font-size: 1.125rem;
+    color: var(--color-text-muted);
+    margin-top: 0.75rem;
+  }
+
+  section {
+    margin-top: 2.5rem;
+  }
+
+  h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-text);
+    margin-bottom: 0.75rem;
+  }
+
+  p, li {
+    color: var(--color-text-muted);
+    line-height: 1.7;
+  }
+
+  ul {
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+</style>

@@ -1,0 +1,23 @@
+---
+import { createServerSupabase } from '@lib/supabase/server';
+
+/**
+ * Supabase auth callback page.
+ * Handles the code exchange for email confirmation and OAuth flows.
+ * Redirects to /app on success, /auth/login on failure.
+ */
+const url = Astro.url;
+const code = url.searchParams.get('code');
+const next = url.searchParams.get('next') ?? '/app';
+
+if (code) {
+  const { supabase } = createServerSupabase(Astro.request);
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+  if (!error) {
+    return Astro.redirect(next);
+  }
+}
+
+return Astro.redirect('/auth/login?error=callback');
+---

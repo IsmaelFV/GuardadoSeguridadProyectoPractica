@@ -1,0 +1,225 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { userIsAdminOrJefe } from '@lib/repositories/timeRepository';
+import { isApprovalSchemaReady } from '@lib/repositories/timeApprovalRepository';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+// ── RBAC — only admin / jefe ─────────────────────────────
+const allowed = await userIsAdminOrJefe(supabase, user.tenant_id, user.id);
+if (!allowed) return Astro.redirect('/app/time');
+
+// ── Feature check ────────────────────────────────────────
+const schemaReady = await isApprovalSchemaReady(supabase);
+---
+
+<AppLayout title="Aprobaciones de Tiempo" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Navegación">
+      <a href="/app">← Dashboard</a>
+      <span class="breadcrumb-sep">/</span>
+      <a href="/app/time">Timesheet</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>Aprobaciones</span>
+    </nav>
+
+    <header class="page-header">
+      <h1 class="page-title">Aprobaciones de Tiempo</h1>
+      <p class="page-subtitle">Revisar y aprobar registros de tiempo del equipo</p>
+    </header>
+
+    {schemaReady ? (
+      <div id="approval-queue">
+        <p class="info-text">Cargando registros pendientes…</p>
+      </div>
+    ) : (
+      <section class="pending-feature">
+        <div class="pending-icon" aria-hidden="true">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </div>
+
+        <h2 class="pending-title">Funcionalidad pendiente de migración</h2>
+
+        <p class="pending-desc">
+          El flujo de aprobación de tiempos requiere cambios en la base de datos que aún no se
+          han aplicado. Una vez ejecutada la migración, los administradores y jefes de proyecto
+          podrán aprobar o rechazar los registros de tiempo de su equipo desde esta pantalla.
+        </p>
+
+        <div class="pending-requirements">
+          <h3>Cambios requeridos en el backend</h3>
+          <ul>
+            <li>
+              <strong>Columna <code>status</code></strong> en <code>time_entries</code> —
+              <code>TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected'))</code>
+            </li>
+            <li>
+              <strong>Columna <code>approved_by</code></strong> en <code>time_entries</code> —
+              <code>UUID REFERENCES users(id) ON DELETE SET NULL</code>
+            </li>
+            <li>
+              <strong>Columna <code>approved_at</code></strong> en <code>time_entries</code> —
+              <code>TIMESTAMPTZ</code>
+            </li>
+            <li>
+              <strong>Políticas RLS</strong> — permitir UPDATE de <code>status</code>,
+              <code>approved_by</code> y <code>approved_at</code> solo a roles
+              <code>admin_empresa</code> / <code>jefe_proyecto</code>
+            </li>
+          </ul>
+        </div>
+
+        <div class="pending-actions">
+          <a href="/app/time" class="btn btn-secondary">← Volver al Timesheet</a>
+        </div>
+      </section>
+    )}
+  </div>
+</AppLayout>
+
+<style>
+  .page-wrapper {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .breadcrumb {
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+    color: var(--color-text-muted);
+  }
+  .breadcrumb a {
+    color: var(--color-primary);
+    text-decoration: none;
+    transition: opacity 0.15s;
+  }
+  .breadcrumb a:hover {
+    opacity: 0.8;
+  }
+  .breadcrumb-sep {
+    margin: 0 0.4rem;
+    color: var(--color-text-muted);
+    opacity: 0.5;
+  }
+
+  .page-header {
+    margin-bottom: 1.5rem;
+  }
+  .page-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--color-text);
+    margin: 0;
+  }
+  .page-subtitle {
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+    margin: 0.25rem 0 0;
+  }
+
+  /* ── Pending feature card ──────────────────────── */
+  .pending-feature {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+    background: linear-gradient(135deg, var(--color-surface), var(--color-surface-alt));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    animation: fadeInUp 0.45s ease-out both;
+  }
+
+  .pending-icon {
+    color: var(--color-text-muted);
+    margin-bottom: 1rem;
+  }
+
+  .pending-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 0 0 0.75rem;
+  }
+
+  .pending-desc {
+    font-size: 0.92rem;
+    color: var(--color-text-muted);
+    max-width: 560px;
+    margin: 0 auto 1.5rem;
+    line-height: 1.55;
+  }
+
+  .pending-requirements {
+    text-align: left;
+    max-width: 600px;
+    margin: 0 auto 1.5rem;
+    padding: 1rem 1.25rem;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+  .pending-requirements h3 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0 0 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .pending-requirements ul {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+  .pending-requirements li {
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+    margin-bottom: 0.5rem;
+    line-height: 1.5;
+  }
+  .pending-requirements code {
+    font-size: 0.78rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0.1em 0.35em;
+    color: var(--color-primary);
+  }
+
+  .pending-actions {
+    margin-top: 1.5rem;
+  }
+
+  .btn {
+    display: inline-block;
+    padding: 0.5rem 1.25rem;
+    border-radius: var(--radius-md);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    border: none;
+    transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
+  }
+  .btn-secondary {
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+  }
+  .btn-secondary:hover {
+    background: rgba(212,230,0,0.06);
+    border-color: rgba(212,230,0,0.2);
+  }
+
+  .info-text {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+  }
+</style>

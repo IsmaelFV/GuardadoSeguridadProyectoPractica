@@ -1,0 +1,236 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import TimesheetGrid from '@components/time/TimesheetGrid.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { listEntriesByDateRange, userIsAdminOrJefe } from '@lib/repositories/timeRepository';
+import type { TimesheetEntry } from '@lib/repositories/timeRepository';
+import { canLogTime, type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+if (!canLogTime((user.role ?? 'miembro') as TenantRole)) return Astro.redirect('/app');
+
+// ── Determine week (Monday-based) ────────────────────────
+const url = new URL(Astro.request.url);
+const weekParam = url.searchParams.get('week')?.trim() ?? '';
+
+function getMonday(dateStr?: string): string {
+  const d = dateStr ? new Date(dateStr + 'T00:00:00') : new Date();
+  // If invalid date, fall back to today
+  if (isNaN(d.getTime())) {
+    const today = new Date();
+    today.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    return today.toISOString().split('T')[0];
+  }
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toISOString().split('T')[0];
+}
+
+function addDays(dateStr: string, days: number): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+
+const weekStart = getMonday(weekParam || undefined);
+const weekEnd = addDays(weekStart, 6);
+
+// ── Fetch entries ─────────────────────────────────────────
+let entries: TimesheetEntry[] = [];
+let fetchError: string | null = null;
+
+try {
+  entries = await listEntriesByDateRange(supabase, user.tenant_id, user.id, weekStart, weekEnd);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar el timesheet.';
+}
+
+// ── RBAC for approvals link ───────────────────────────────
+const isApprover = await userIsAdminOrJefe(supabase, user.tenant_id, user.id);
+
+// ── Week summary ──────────────────────────────────────────
+const totalMinutes = entries.reduce((s, e) => s + e.minutes, 0);
+const totalHours = Math.floor(totalMinutes / 60);
+const totalMins = totalMinutes % 60;
+const uniqueTasks = new Set(entries.map((e) => e.task_id)).size;
+---
+
+<AppLayout title="Timesheet" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb animate-fade-in" aria-label="Navegación">
+      <a href="/app">← Dashboard</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>Timesheet</span>
+    </nav>
+
+    <header class="page-header animate-fade-in-up">
+      <div class="page-header-row">
+        <h1 class="page-title gradient-text">Mi Timesheet</h1>
+        {isApprover && <a href="/app/time/approvals" class="btn-approvals">Aprobaciones</a>}
+      </div>
+      <p class="page-subtitle">
+        Semana del {new Date(weekStart + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
+      </p>
+    </header>
+
+    {/* ── Summary cards ──────────────────────────────── */}
+    <div class="ts-summary stagger-children">
+      <div class="ts-summary-card animate-fade-in-up">
+        <span class="ts-summary-value">
+          {totalHours > 0 ? `${totalHours}h` : ''}{totalMins > 0 ? ` ${totalMins}m` : ''}{totalMinutes === 0 ? '0m' : ''}
+        </span>
+        <span class="ts-summary-label">Tiempo total</span>
+      </div>
+      <div class="ts-summary-card animate-fade-in-up">
+        <span class="ts-summary-value">{uniqueTasks}</span>
+        <span class="ts-summary-label">{uniqueTasks === 1 ? 'Tarea' : 'Tareas'}</span>
+      </div>
+      <div class="ts-summary-card animate-fade-in-up">
+        <span class="ts-summary-value">{entries.length}</span>
+        <span class="ts-summary-label">{entries.length === 1 ? 'Registro' : 'Registros'}</span>
+      </div>
+    </div>
+
+    {fetchError ? (
+      <div class="alert alert-error" role="alert">{fetchError}</div>
+    ) : (
+      <TimesheetGrid
+        weekStart={weekStart}
+        entries={entries}
+        currentUserId={user.id}
+      />
+    )}
+  </div>
+</AppLayout>
+
+<style>
+  .page-wrapper {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .breadcrumb {
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+    color: var(--color-text-muted);
+  }
+  .breadcrumb a {
+    color: var(--color-primary);
+    text-decoration: none;
+    transition: opacity 0.15s;
+  }
+  .breadcrumb a:hover {
+    opacity: 0.8;
+  }
+  .breadcrumb-sep {
+    margin: 0 0.4rem;
+    color: var(--color-text-muted);
+    opacity: 0.5;
+  }
+
+  .page-header {
+    margin-bottom: 1.25rem;
+  }
+
+  .page-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    margin: 0;
+  }
+
+  .page-subtitle {
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+    margin: 0.25rem 0 0;
+  }
+
+  /* ── Summary cards ─────────────────────────────── */
+  .ts-summary {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .ts-summary-card {
+    flex: 1;
+    min-width: 130px;
+    padding: 1rem 1.1rem;
+    background: linear-gradient(135deg, var(--color-surface), var(--color-surface-alt));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+  }
+
+  .ts-summary-card:hover {
+    border-color: rgba(212,230,0,0.18);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25), 0 0 10px rgba(212,230,0,0.05);
+    transform: translateY(-2px);
+  }
+
+  .ts-summary-value {
+    display: block;
+    font-size: 1.4rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--color-primary), #a8bf00);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .ts-summary-label {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+    margin-top: 0.2rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 500;
+  }
+
+  /* ── Header row ─────────────────────────────────── */
+  .page-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .btn-approvals {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 1.1rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    background: transparent;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+  }
+  .btn-approvals:hover {
+    background: var(--color-primary);
+    color: #0a0a12;
+    box-shadow: 0 2px 12px rgba(212,230,0,0.25);
+  }
+
+  /* ── Alert ─────────────────────────────────────── */
+  .alert {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-lg);
+    font-size: 0.85rem;
+  }
+
+  .alert-error {
+    background: rgba(239,68,68,0.08);
+    color: #fca5a5;
+    border: 1px solid rgba(239,68,68,0.25);
+  }
+</style>

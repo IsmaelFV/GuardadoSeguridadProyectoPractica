@@ -1,0 +1,571 @@
+---
+/**
+ * TaskAttachments — File attachment list with upload/delete for a task.
+ *
+ * Server-renders initial attachments, then hydrates with client JS
+ * for upload/delete/download without full page reload.
+ */
+import type { AttachmentWithUser } from '@lib/repositories/attachmentRepository';
+import { MAX_FILE_SIZE, ALLOWED_MIME_TYPES } from '@lib/repositories/attachmentRepository';
+
+interface Props {
+  taskId: string;
+  currentUserId: string;
+  initialAttachments: AttachmentWithUser[];
+}
+
+const { taskId, currentUserId, initialAttachments } = Astro.props;
+
+function formatDate(d: string): string {
+  return new Date(d).toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function fileIcon(mime: string | null): string {
+  if (!mime) return '📎';
+  if (mime.startsWith('image/')) return '🖼️';
+  if (mime === 'application/pdf') return '📄';
+  if (mime.includes('spreadsheet') || mime.includes('excel')) return '📊';
+  if (mime.includes('word') || mime.includes('document')) return '📝';
+  if (mime.includes('zip') || mime.includes('7z')) return '📦';
+  if (mime.startsWith('text/')) return '📃';
+  return '📎';
+}
+---
+
+<section
+  class="attachments-section"
+  data-task-id={taskId}
+  data-current-user={currentUserId}
+  data-max-size={MAX_FILE_SIZE}
+  data-allowed-types={ALLOWED_MIME_TYPES.join(',')}
+>
+  <h2 class="attachments-title">
+    Adjuntos
+    <span class="attachments-count" id="attachments-count">({initialAttachments.length})</span>
+  </h2>
+
+  {/* ── Upload area ────────────────────────────────────── */}
+  <div class="upload-area" id="upload-area">
+    <div class="upload-dropzone" id="upload-dropzone">
+      <span class="upload-icon">📁</span>
+      <p class="upload-text">Arrastra archivos aquí o <label for="file-input" class="upload-link">selecciona un archivo</label></p>
+      <p class="upload-hint">Máx. {formatSize(MAX_FILE_SIZE)} por archivo</p>
+      <input
+        type="file"
+        id="file-input"
+        class="file-input-hidden"
+        accept={ALLOWED_MIME_TYPES.join(',')}
+      />
+    </div>
+    <div class="upload-progress" id="upload-progress" style="display:none">
+      <div class="upload-progress-bar" id="upload-progress-bar"></div>
+      <span class="upload-progress-text" id="upload-progress-text">Subiendo…</span>
+    </div>
+  </div>
+
+  {/* ── Attachment list ────────────────────────────────── */}
+  <div id="attachments-list" class="attachments-list">
+    {initialAttachments.length === 0 ? (
+      <p class="empty-hint" id="attachments-empty">No hay adjuntos aún.</p>
+    ) : (
+      initialAttachments.map((a) => (
+        <div class="attachment-item" data-attachment-id={a.id} data-author-id={a.user_id}>
+          <span class="attachment-icon">{fileIcon(a.mime_type)}</span>
+          <div class="attachment-info">
+            <button type="button" class="attachment-name attachment-download-btn" data-attachment-id={a.id} title="Descargar">
+              {a.file_name}
+            </button>
+            <span class="attachment-meta">
+              {formatSize(a.file_size)} · {a.user_name} · {formatDate(a.created_at)}
+            </span>
+          </div>
+          <div class="attachment-actions">
+            <button type="button" class="attachment-download-btn icon-btn" data-attachment-id={a.id} title="Descargar">↓</button>
+            {a.user_id === currentUserId && (
+              <button type="button" class="attachment-delete-btn icon-btn" data-attachment-id={a.id} title="Eliminar">✕</button>
+            )}
+          </div>
+        </div>
+      ))
+    )}
+  </div>
+
+  {/* ── Toast ──────────────────────────────────────────── */}
+  <div id="attachments-toast" class="toast" aria-live="polite"></div>
+</section>
+
+<script>
+  const section = document.querySelector('.attachments-section') as HTMLElement;
+  const taskId = section?.dataset.taskId ?? '';
+  const currentUser = section?.dataset.currentUser ?? '';
+  const maxSize = parseInt(section?.dataset.maxSize ?? '0', 10);
+  const allowedTypes = (section?.dataset.allowedTypes ?? '').split(',').filter(Boolean);
+
+  const dropzone = document.getElementById('upload-dropzone') as HTMLElement | null;
+  const fileInput = document.getElementById('file-input') as HTMLInputElement | null;
+  const progressDiv = document.getElementById('upload-progress') as HTMLElement | null;
+  const progressBar = document.getElementById('upload-progress-bar') as HTMLElement | null;
+  const progressText = document.getElementById('upload-progress-text') as HTMLElement | null;
+  const listEl = document.getElementById('attachments-list') as HTMLElement | null;
+  const countEl = document.getElementById('attachments-count') as HTMLElement | null;
+  const emptyHint = document.getElementById('attachments-empty') as HTMLElement | null;
+
+  function showToast(message: string, isError = false) {
+    const toast = document.getElementById('attachments-toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.className = `toast ${isError ? 'toast-error' : 'toast-success'} toast-visible`;
+    setTimeout(() => { toast.className = 'toast'; }, 2500);
+  }
+
+  function escapeHtml(text: string): string {
+    const el = document.createElement('span');
+    el.textContent = text;
+    return el.innerHTML;
+  }
+
+  function formatDate(d: string): string {
+    return new Date(d).toLocaleDateString('es-ES', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function fileIcon(mime: string | null): string {
+    if (!mime) return '📎';
+    if (mime.startsWith('image/')) return '🖼️';
+    if (mime === 'application/pdf') return '📄';
+    if (mime.includes('spreadsheet') || mime.includes('excel')) return '📊';
+    if (mime.includes('word') || mime.includes('document')) return '📝';
+    if (mime.includes('zip') || mime.includes('7z')) return '📦';
+    if (mime.startsWith('text/')) return '📃';
+    return '📎';
+  }
+
+  function updateCount(delta: number) {
+    if (!countEl) return;
+    const match = countEl.textContent?.match(/\d+/);
+    const current = match ? parseInt(match[0], 10) : 0;
+    countEl.textContent = `(${current + delta})`;
+  }
+
+  // ── Upload ────────────────────────────────────────────
+  function validateFile(file: File): string | null {
+    if (file.size > maxSize) {
+      return `El archivo supera el límite de ${formatSize(maxSize)}`;
+    }
+    if (file.type && allowedTypes.length > 0 && !allowedTypes.includes(file.type)) {
+      return 'Tipo de archivo no permitido';
+    }
+    return null;
+  }
+
+  async function handleUpload(file: File) {
+    const validationError = validateFile(file);
+    if (validationError) {
+      showToast(validationError, true);
+      return;
+    }
+
+    if (progressDiv) progressDiv.style.display = 'flex';
+    if (progressBar) progressBar.style.setProperty('--progress', '0%');
+    if (progressText) progressText.textContent = `Subiendo ${file.name}…`;
+
+    // Simulate progress
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress = Math.min(progress + 10, 90);
+      if (progressBar) progressBar.style.setProperty('--progress', `${progress}%`);
+    }, 200);
+
+    try {
+      const form = new FormData();
+      form.append('task_id', taskId);
+      form.append('file', file);
+
+      const res = await fetch('/api/attachments/upload', {
+        method: 'POST',
+        body: form,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Error al subir');
+
+      clearInterval(interval);
+      if (progressBar) progressBar.style.setProperty('--progress', '100%');
+      if (progressText) progressText.textContent = 'Completado';
+
+      appendAttachment(json.attachment);
+      showToast('Archivo subido correctamente');
+    } catch (err) {
+      clearInterval(interval);
+      showToast(err instanceof Error ? err.message : 'Error al subir', true);
+    } finally {
+      setTimeout(() => {
+        if (progressDiv) progressDiv.style.display = 'none';
+      }, 800);
+      if (fileInput) fileInput.value = '';
+    }
+  }
+
+  function appendAttachment(a: {
+    id: string;
+    user_id: string;
+    user_name: string;
+    file_name: string;
+    file_size: number;
+    mime_type: string | null;
+    created_at: string;
+  }) {
+    if (!listEl) return;
+    emptyHint?.remove();
+
+    const deleteBtn = a.user_id === currentUser
+      ? `<button type="button" class="attachment-delete-btn icon-btn" data-attachment-id="${a.id}" title="Eliminar">✕</button>`
+      : '';
+
+    const html = `
+      <div class="attachment-item" data-attachment-id="${a.id}" data-author-id="${a.user_id}">
+        <span class="attachment-icon">${fileIcon(a.mime_type)}</span>
+        <div class="attachment-info">
+          <button type="button" class="attachment-name attachment-download-btn" data-attachment-id="${a.id}" title="Descargar">
+            ${escapeHtml(a.file_name)}
+          </button>
+          <span class="attachment-meta">
+            ${formatSize(a.file_size)} · ${escapeHtml(a.user_name)} · ${formatDate(a.created_at)}
+          </span>
+        </div>
+        <div class="attachment-actions">
+          <button type="button" class="attachment-download-btn icon-btn" data-attachment-id="${a.id}" title="Descargar">↓</button>
+          ${deleteBtn}
+        </div>
+      </div>`;
+    listEl.insertAdjacentHTML('afterbegin', html);
+    updateCount(1);
+
+    // Bind events for the new element
+    const newItem = listEl.querySelector(`[data-attachment-id="${a.id}"]`) as HTMLElement | null;
+    newItem?.querySelectorAll('.attachment-download-btn').forEach((btn) => {
+      btn.addEventListener('click', () => handleDownload(a.id));
+    });
+    const delBtn = newItem?.querySelector('.attachment-delete-btn') as HTMLElement | null;
+    delBtn?.addEventListener('click', () => handleDelete(a.id));
+  }
+
+  // ── Drag & drop ───────────────────────────────────────
+  dropzone?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dropzone-active');
+  });
+
+  dropzone?.addEventListener('dragleave', () => {
+    dropzone.classList.remove('dropzone-active');
+  });
+
+  dropzone?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dropzone-active');
+    const file = e.dataTransfer?.files[0];
+    if (file) handleUpload(file);
+  });
+
+  fileInput?.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) handleUpload(file);
+  });
+
+  // ── Download ──────────────────────────────────────────
+  async function handleDownload(attachmentId: string) {
+    try {
+      const res = await fetch(`/api/attachments/signed-url?id=${encodeURIComponent(attachmentId)}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Error al descargar');
+
+      window.open(json.url, '_blank', 'noopener');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error al descargar', true);
+    }
+  }
+
+  // ── Delete ────────────────────────────────────────────
+  async function handleDelete(attachmentId: string) {
+    if (!confirm('¿Eliminar este adjunto?')) return;
+
+    try {
+      const res = await fetch('/api/attachments/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ attachment_id: attachmentId }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Error');
+
+      const el = listEl?.querySelector(`[data-attachment-id="${attachmentId}"]`);
+      el?.remove();
+      updateCount(-1);
+
+      // Show empty hint if no more items
+      if (listEl && listEl.querySelectorAll('.attachment-item').length === 0) {
+        listEl.innerHTML = '<p class="empty-hint" id="attachments-empty">No hay adjuntos aún.</p>';
+      }
+
+      showToast('Adjunto eliminado');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error', true);
+    }
+  }
+
+  // Bind existing buttons
+  document.querySelectorAll('.attachment-download-btn').forEach((btn) => {
+    const id = (btn as HTMLElement).dataset.attachmentId;
+    if (id) btn.addEventListener('click', () => handleDownload(id));
+  });
+  document.querySelectorAll('.attachment-delete-btn').forEach((btn) => {
+    const id = (btn as HTMLElement).dataset.attachmentId;
+    if (id) btn.addEventListener('click', () => handleDelete(id));
+  });
+</script>
+
+<style>
+  .attachments-section {
+    margin-top: 2rem;
+  }
+  .attachments-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .attachments-count {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+
+  /* ── Upload area ────────────────────────────────────── */
+  .upload-area {
+    margin-bottom: 1.5rem;
+  }
+  .upload-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1.5rem;
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    transition: border-color 0.15s, background 0.15s;
+    cursor: pointer;
+  }
+  .upload-dropzone:hover,
+  .dropzone-active {
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+  }
+  .upload-icon {
+    font-size: 1.5rem;
+  }
+  .upload-text {
+    font-size: 0.875rem;
+    color: var(--color-text);
+    margin: 0;
+  }
+  .upload-link {
+    color: var(--color-primary);
+    cursor: pointer;
+    text-decoration: underline;
+    font-weight: 500;
+  }
+  .upload-hint {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    margin: 0;
+  }
+  .file-input-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ── Progress ───────────────────────────────────────── */
+  .upload-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    margin-top: 0.75rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+  .upload-progress-bar {
+    flex: 1;
+    height: 6px;
+    background: var(--color-border);
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+  }
+  .upload-progress-bar::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    width: var(--progress, 0%);
+    background: var(--color-primary);
+    border-radius: 3px;
+    transition: width 0.2s;
+  }
+  .upload-progress-text {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
+  /* ── Attachment list ────────────────────────────────── */
+  .attachments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .attachment-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    transition: border-color 0.15s;
+  }
+  .attachment-item:hover {
+    border-color: var(--color-primary);
+  }
+  .attachment-icon {
+    font-size: 1.25rem;
+    flex-shrink: 0;
+  }
+  .attachment-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .attachment-name {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-primary);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: left;
+    font-family: inherit;
+  }
+  .attachment-name:hover {
+    text-decoration: underline;
+  }
+  .attachment-meta {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+  .attachment-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+  }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .icon-btn:hover {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  }
+  .attachment-delete-btn:hover {
+    color: #ef4444;
+    border-color: #ef4444;
+    background: color-mix(in srgb, #ef4444 8%, transparent);
+  }
+
+  .empty-hint {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    text-align: center;
+    padding: 1.5rem 0;
+  }
+
+  /* ── Toast ──────────────────────────────────────────── */
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(1rem);
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 1000;
+  }
+  .toast-visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .toast-success {
+    background: #22c55e;
+    color: #fff;
+  }
+  .toast-error {
+    background: #ef4444;
+    color: #fff;
+  }
+</style>

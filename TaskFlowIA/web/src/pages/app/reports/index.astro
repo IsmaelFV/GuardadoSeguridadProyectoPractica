@@ -1,0 +1,448 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { userIsAdminOrJefe } from '@lib/repositories/timeRepository';
+import {
+  getReport,
+  listProjectsForFilter,
+  listUsersForFilter,
+} from '@lib/repositories/reportRepository';
+import type { ReportData, ReportFilters } from '@lib/repositories/reportRepository';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+const isAdmin = await userIsAdminOrJefe(supabase, user.tenant_id, user.id);
+
+// ── Parse filters from URL ────────────────────────────────
+const url = new URL(Astro.request.url);
+const filters: ReportFilters = {};
+
+const fProject = url.searchParams.get('project')?.trim() || '';
+if (fProject) filters.projectId = fProject;
+
+let fUser = url.searchParams.get('user')?.trim() || '';
+// Miembros solo pueden ver sus propios datos
+if (!isAdmin) fUser = user.id;
+if (fUser) filters.userId = fUser;
+
+const fFrom = url.searchParams.get('from')?.trim() || '';
+if (fFrom && /^\d{4}-\d{2}-\d{2}$/.test(fFrom)) filters.from = fFrom;
+
+const fTo = url.searchParams.get('to')?.trim() || '';
+if (fTo && /^\d{4}-\d{2}-\d{2}$/.test(fTo)) filters.to = fTo;
+
+// ── Fetch data ────────────────────────────────────────────
+let report: ReportData | null = null;
+let fetchError: string | null = null;
+
+try {
+  report = await getReport(supabase, user.tenant_id, filters);
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al generar el reporte.';
+}
+
+// ── Filter options (parallel) ─────────────────────────────
+const [projectOptions, userOptions] = await Promise.all([
+  listProjectsForFilter(supabase, user.tenant_id).catch(() => []),
+  isAdmin ? listUsersForFilter(supabase, user.tenant_id).catch(() => []) : Promise.resolve([]),
+]);
+
+// ── Derived ───────────────────────────────────────────────
+const totalH = report ? Math.floor(report.totalMinutes / 60) : 0;
+const totalM = report ? report.totalMinutes % 60 : 0;
+const estH = report ? Math.floor(report.totalEstimateMinutes / 60) : 0;
+const estM = report ? report.totalEstimateMinutes % 60 : 0;
+
+// Build CSV export URL with same filters
+const csvParams = new URLSearchParams();
+if (fProject) csvParams.set('project', fProject);
+if (fUser) csvParams.set('user', fUser);
+if (fFrom) csvParams.set('from', fFrom);
+if (fTo) csvParams.set('to', fTo);
+const csvUrl = `/api/reports/export-csv${csvParams.toString() ? '?' + csvParams.toString() : ''}`;
+---
+
+<AppLayout title="Reportes" userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb animate-fade-in" aria-label="Navegación">
+      <a href="/app">← Dashboard</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>Reportes</span>
+    </nav>
+
+    <header class="page-header animate-fade-in-up">
+      <div class="page-header-row">
+        <h1 class="page-title gradient-text">Reportes de Tiempo</h1>
+        {report && report.totalEntries > 0 && (
+          <a href={csvUrl} class="btn btn-primary" download>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Exportar CSV
+          </a>
+        )}
+      </div>
+      <p class="page-subtitle">
+        {isAdmin ? 'Vista global del equipo' : 'Tus registros de tiempo'}
+      </p>
+    </header>
+
+    {/* ── Filters ──────────────────────────────────── */}
+    <form class="rpt-filters" method="get" action="/app/reports">
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="f-project">Proyecto</label>
+          <select id="f-project" name="project">
+            <option value="">Todos</option>
+            {projectOptions.map((p) => (
+              <option value={p.id} selected={p.id === fProject}>{p.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {isAdmin && (
+          <div class="filter-group">
+            <label for="f-user">Usuario</label>
+            <select id="f-user" name="user">
+              <option value="">Todos</option>
+              {userOptions.map((u) => (
+                <option value={u.id} selected={u.id === fUser}>
+                  {u.name || u.email}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div class="filter-group">
+          <label for="f-from">Desde</label>
+          <input type="date" id="f-from" name="from" value={fFrom} />
+        </div>
+
+        <div class="filter-group">
+          <label for="f-to">Hasta</label>
+          <input type="date" id="f-to" name="to" value={fTo} />
+        </div>
+
+        <div class="filter-group filter-actions">
+          <button type="submit" class="btn btn-primary">Filtrar</button>
+          <a href="/app/reports" class="btn btn-secondary">Limpiar</a>
+        </div>
+      </div>
+    </form>
+
+    {fetchError ? (
+      <div class="alert alert-error" role="alert">{fetchError}</div>
+    ) : report && report.totalEntries === 0 ? (
+      <div class="empty-state">
+        <p>No hay registros de tiempo para los filtros seleccionados.</p>
+      </div>
+    ) : report ? (
+      <>
+        {/* ── Summary cards ──────────────────────────── */}
+        <div class="rpt-summary stagger-children">
+          <div class="rpt-card animate-fade-in-up">
+            <span class="rpt-card-value">
+              {totalH > 0 ? `${totalH}h` : ''}{totalM > 0 ? ` ${totalM}m` : ''}{report.totalMinutes === 0 ? '0m' : ''}
+            </span>
+            <span class="rpt-card-label">Tiempo real</span>
+          </div>
+          <div class="rpt-card">
+            <span class="rpt-card-value">
+              {estH > 0 ? `${estH}h` : ''}{estM > 0 ? ` ${estM}m` : ''}{report.totalEstimateMinutes === 0 ? '—' : ''}
+            </span>
+            <span class="rpt-card-label">Estimado</span>
+          </div>
+          <div class="rpt-card">
+            <span class="rpt-card-value">{report.projects.length}</span>
+            <span class="rpt-card-label">{report.projects.length === 1 ? 'Proyecto' : 'Proyectos'}</span>
+          </div>
+          <div class="rpt-card">
+            <span class="rpt-card-value">{report.totalEntries}</span>
+            <span class="rpt-card-label">Registros</span>
+          </div>
+        </div>
+
+        {/* ── Project breakdown table ────────────────── */}
+        <section class="rpt-section">
+          <h2 class="rpt-section-title">Por Proyecto</h2>
+          <div class="rpt-table-wrap">
+            <table class="rpt-table">
+              <thead>
+                <tr>
+                  <th>Proyecto</th>
+                  <th class="num">Presupuesto</th>
+                  <th class="num">Real</th>
+                  <th class="num">Estimado</th>
+                  <th class="num">Tareas</th>
+                  <th class="num">Registros</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.projects.map((p) => {
+                  const pEstMin = p.tasks.reduce((s, t) => s + (t.estimate_minutes ?? 0), 0);
+                  const budgetStr = p.budget_hours != null ? `${p.budget_hours}h` : '—';
+                  const realH = Math.floor(p.total_minutes / 60);
+                  const realM = p.total_minutes % 60;
+                  const eH = Math.floor(pEstMin / 60);
+                  const eM = pEstMin % 60;
+                  return (
+                    <tr>
+                      <td>{p.project_name}</td>
+                      <td class="num">{budgetStr}</td>
+                      <td class="num">{realH > 0 ? `${realH}h ` : ''}{realM}m</td>
+                      <td class="num">{pEstMin > 0 ? `${eH > 0 ? `${eH}h ` : ''}${eM}m` : '—'}</td>
+                      <td class="num">{p.task_count}</td>
+                      <td class="num">{p.entry_count}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* ── Task detail table ──────────────────────── */}
+        <section class="rpt-section">
+          <h2 class="rpt-section-title">Detalle por Tarea</h2>
+          <div class="rpt-table-wrap">
+            <table class="rpt-table">
+              <thead>
+                <tr>
+                  <th>Proyecto</th>
+                  <th>Tarea</th>
+                  <th>Estado</th>
+                  <th class="num">Estimado</th>
+                  <th class="num">Real</th>
+                  <th class="num">Registros</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.projects.flatMap((p) =>
+                  p.tasks.map((t) => {
+                    const rH = Math.floor(t.total_minutes / 60);
+                    const rM = t.total_minutes % 60;
+                    return (
+                      <tr>
+                        <td class="muted">{p.project_name}</td>
+                        <td>{t.task_title}</td>
+                        <td><span class={`badge badge-${t.task_status}`}>{t.task_status}</span></td>
+                        <td class="num">{t.estimate_minutes != null ? `${Math.floor(t.estimate_minutes / 60)}h ${t.estimate_minutes % 60}m` : '—'}</td>
+                        <td class="num">{rH > 0 ? `${rH}h ` : ''}{rM}m</td>
+                        <td class="num">{t.entry_count}</td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* ── User breakdown table (admin only) ──────── */}
+        {isAdmin && report.users.length > 0 && (
+          <section class="rpt-section">
+            <h2 class="rpt-section-title">Por Usuario</h2>
+            <div class="rpt-table-wrap">
+              <table class="rpt-table">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Email</th>
+                    <th class="num">Tiempo</th>
+                    <th class="num">Registros</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.users.map((u) => {
+                    const uH = Math.floor(u.total_minutes / 60);
+                    const uM = u.total_minutes % 60;
+                    return (
+                      <tr>
+                        <td>{u.user_name || '—'}</td>
+                        <td class="muted">{u.user_email}</td>
+                        <td class="num">{uH > 0 ? `${uH}h ` : ''}{uM}m</td>
+                        <td class="num">{u.entry_count}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+      </>
+    ) : null}
+  </div>
+</AppLayout>
+
+<style>
+  .page-wrapper {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .breadcrumb {
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+    color: var(--color-text-muted);
+  }
+  .breadcrumb a { color: var(--color-primary); text-decoration: none; transition: opacity 0.15s; }
+  .breadcrumb a:hover { opacity: 0.8; }
+  .breadcrumb-sep { margin: 0 0.4rem; color: var(--color-text-muted); opacity: 0.5; }
+
+  .page-header { margin-bottom: 1.25rem; }
+  .page-header-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  }
+  .page-title { font-size: 1.6rem; font-weight: 800; margin: 0; }
+  .page-subtitle { font-size: 0.9rem; color: var(--color-text-muted); margin: 0.25rem 0 0; }
+
+  /* ── Buttons ───────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.5rem 1.1rem; border-radius: var(--radius-md);
+    font-size: 0.82rem; font-weight: 600;
+    text-decoration: none; cursor: pointer; border: none;
+    transition: background-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--color-primary), #b8cc00);
+    color: #0a0a12;
+  }
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(212,230,0,0.3);
+  }
+  .btn-secondary {
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+  }
+  .btn-secondary:hover {
+    background: rgba(212,230,0,0.06);
+    border-color: rgba(212,230,0,0.2);
+  }
+  .btn-icon { flex-shrink: 0; }
+
+  /* ── Filters ───────────────────────────────────── */
+  .rpt-filters {
+    padding: 1rem 1.25rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    margin-bottom: 1.5rem;
+    animation: fadeInUp 0.45s ease-out both;
+    animation-delay: 100ms;
+  }
+  .filter-row {
+    display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 0.3rem; min-width: 140px; flex: 1; }
+  .filter-group label {
+    font-size: 0.72rem; font-weight: 600; color: var(--color-text-muted);
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .filter-group select,
+  .filter-group input {
+    padding: 0.45rem 0.65rem; border: 1px solid var(--color-border);
+    border-radius: var(--radius-md); font-size: 0.82rem;
+    background: var(--color-bg); color: var(--color-text);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .filter-group select:focus,
+  .filter-group input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(212,230,0,0.12);
+  }
+  .filter-actions { flex-direction: row; align-items: flex-end; gap: 0.5rem; min-width: auto; flex: none; }
+
+  /* ── Summary cards ─────────────────────────────── */
+  .rpt-summary { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .rpt-card {
+    flex: 1; min-width: 130px; padding: 1rem 1.1rem;
+    background: linear-gradient(135deg, var(--color-surface), var(--color-surface-alt));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg); text-align: center;
+    transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+  }
+  .rpt-card:hover {
+    border-color: rgba(212,230,0,0.18);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25), 0 0 10px rgba(212,230,0,0.05);
+    transform: translateY(-2px);
+  }
+  .rpt-card-value {
+    display: block; font-size: 1.4rem; font-weight: 800;
+    background: linear-gradient(135deg, var(--color-primary), #a8bf00);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .rpt-card-label {
+    display: block; font-size: 0.72rem; color: var(--color-text-muted); margin-top: 0.2rem;
+    text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500;
+  }
+
+  /* ── Tables ────────────────────────────────────── */
+  .rpt-section {
+    margin-bottom: 2rem;
+    animation: fadeInUp 0.45s ease-out both;
+    animation-delay: 200ms;
+  }
+  .rpt-section-title {
+    font-size: 1rem; font-weight: 700; color: var(--color-text); margin: 0 0 0.75rem;
+  }
+  .rpt-table-wrap {
+    overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+  .rpt-table {
+    width: 100%; border-collapse: collapse; font-size: 0.82rem;
+  }
+  .rpt-table th {
+    text-align: left; padding: 0.65rem 0.8rem;
+    background: var(--color-surface-alt); color: var(--color-text-muted);
+    font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .rpt-table td {
+    padding: 0.6rem 0.8rem; border-bottom: 1px solid rgba(30,30,48,0.5);
+    color: var(--color-text);
+  }
+  .rpt-table tbody tr {
+    transition: background-color 0.15s;
+  }
+  .rpt-table tbody tr:hover { background: rgba(212,230,0,0.03); }
+  .rpt-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rpt-table .muted { color: var(--color-text-muted); }
+
+  /* ── Badges ────────────────────────────────────── */
+  .badge {
+    display: inline-block; padding: 0.18em 0.55em; border-radius: 9999px;
+    font-size: 0.7rem; font-weight: 600; letter-spacing: 0.01em;
+  }
+  .badge-todo { background: rgba(148,163,184,0.12); color: #94a3b8; }
+  .badge-in_progress { background: rgba(59,130,246,0.12); color: #60a5fa; }
+  .badge-done { background: rgba(34,197,94,0.12); color: #4ade80; }
+  .badge-blocked { background: rgba(239,68,68,0.12); color: #f87171; }
+  .badge-cancelled { background: rgba(245,158,11,0.12); color: #fbbf24; }
+
+  /* ── Empty / Error ─────────────────────────────── */
+  .empty-state {
+    text-align: center; padding: 4rem 1rem;
+    color: var(--color-text-muted); font-size: 0.9rem;
+    animation: fadeInUp 0.45s ease-out both;
+  }
+  .alert { padding: 0.75rem 1rem; border-radius: var(--radius-lg); font-size: 0.85rem; }
+  .alert-error {
+    background: rgba(239,68,68,0.08); color: #fca5a5;
+    border: 1px solid rgba(239,68,68,0.25);
+  }
+</style>

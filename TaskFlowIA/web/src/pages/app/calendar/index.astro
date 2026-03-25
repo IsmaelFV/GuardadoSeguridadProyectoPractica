@@ -1,0 +1,511 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import CalendarGrid from '@components/calendar/CalendarGrid.astro';
+import EventList from '@components/calendar/EventList.astro';
+import MilestonePanel from '@components/calendar/MilestonePanel.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import {
+  listCalendarEvents,
+  listMilestones,
+  canManageCalendar,
+  KIND_LABELS,
+  KIND_COLORS,
+} from '@lib/repositories/calendarRepository';
+import type { CalendarEvent, CalendarEventKind } from '@lib/repositories/calendarRepository';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+
+const tenantId = user.tenant_id;
+
+// ── Query params for month navigation ─────────────────────
+const url = Astro.url;
+const now = new Date();
+const qYear = url.searchParams.get('year');
+const qMonth = url.searchParams.get('month');
+const year = qYear ? parseInt(qYear, 10) : now.getFullYear();
+const month = qMonth ? parseInt(qMonth, 10) - 1 : now.getMonth(); // 0-based
+
+// Compute date range for the visible month
+const firstDay = new Date(year, month, 1);
+const lastDay = new Date(year, month + 1, 0);
+const rangeFrom = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+const rangeTo = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`;
+
+const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+// Month label
+const monthLabel = firstDay.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+
+// Prev / Next month URLs
+function monthUrl(y: number, m: number): string {
+  if (m < 0) { y--; m = 11; }
+  if (m > 11) { y++; m = 0; }
+  return `/app/calendar?year=${y}&month=${m + 1}`;
+}
+const prevUrl = monthUrl(year, month - 1);
+const nextUrl = monthUrl(year, month + 1);
+const todayUrl = '/app/calendar';
+
+// ── Data fetching ─────────────────────────────────────────
+let events: CalendarEvent[] = [];
+let milestones: Awaited<ReturnType<typeof listMilestones>> = [];
+let allProjects: { id: string; name: string }[] = [];
+let canManage = false;
+let fetchError: string | null = null;
+
+try {
+  const [evResult, msResult, projResult, manageResult] = await Promise.all([
+    listCalendarEvents(supabase, tenantId, { from: rangeFrom, to: rangeTo }),
+    listMilestones(supabase, tenantId),
+    supabase.from('projects').select('id, name').eq('tenant_id', tenantId).eq('status', 'active').order('name') as unknown as { data: { id: string; name: string }[] | null },
+    canManageCalendar(supabase, tenantId, user.id),
+  ]);
+  events = evResult;
+  milestones = msResult;
+  allProjects = projResult.data ?? [];
+  canManage = manageResult;
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar el calendario';
+}
+
+// View mode from query
+const view = url.searchParams.get('view') ?? 'month';
+
+// Stats summary
+const taskCount = events.filter((e) => e.kind === 'task').length;
+const milestoneCount = events.filter((e) => e.kind === 'milestone').length;
+const projectEventCount = events.filter((e) => e.kind === 'project_start' || e.kind === 'project_end').length;
+---
+
+<AppLayout title={`Calendario — ${monthLabel}`} userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="cal-wrapper">
+    <nav class="breadcrumb" aria-label="Migas de pan">
+      <a href="/app">Dashboard</a>
+      <span class="sep" aria-hidden="true">/</span>
+      <span aria-current="page">Calendario</span>
+    </nav>
+
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p class="error-title">Error al cargar el calendario</p>
+        <p class="error-detail">{fetchError}</p>
+        <a href="/app/calendar" class="error-retry">Reintentar</a>
+      </div>
+    ) : (
+      <>
+        {/* Header */}
+        <div class="cal-header">
+          <h1 class="cal-title">Calendario</h1>
+          <div class="cal-nav">
+            <a href={prevUrl} class="cal-nav-btn" aria-label="Mes anterior">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </a>
+            <span class="cal-month-label">{monthLabel}</span>
+            <a href={nextUrl} class="cal-nav-btn" aria-label="Mes siguiente">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+            <a href={todayUrl} class="cal-today-btn">Hoy</a>
+          </div>
+          <div class="cal-view-toggle">
+            <a href={`/app/calendar?year=${year}&month=${month + 1}&view=month`} class:list={['cal-view-opt', { active: view === 'month' }]}>Mes</a>
+            <a href={`/app/calendar?year=${year}&month=${month + 1}&view=list`} class:list={['cal-view-opt', { active: view === 'list' }]}>Lista</a>
+          </div>
+        </div>
+
+        {/* Summary counters */}
+        <div class="cal-stats">
+          <div class="cal-stat">
+            <span class="cal-stat-dot" style={`background: ${KIND_COLORS.task}`}></span>
+            <span class="cal-stat-val">{taskCount}</span>
+            <span class="cal-stat-label">Tareas</span>
+          </div>
+          <div class="cal-stat">
+            <span class="cal-stat-dot" style={`background: ${KIND_COLORS.milestone}`}></span>
+            <span class="cal-stat-val">{milestoneCount}</span>
+            <span class="cal-stat-label">Hitos</span>
+          </div>
+          <div class="cal-stat">
+            <span class="cal-stat-dot" style={`background: ${KIND_COLORS.project_start}`}></span>
+            <span class="cal-stat-val">{projectEventCount}</span>
+            <span class="cal-stat-label">Proyectos</span>
+          </div>
+        </div>
+
+        {/* Legend */}
+        <div class="cal-legend">
+          {(['task', 'milestone', 'project_start', 'project_end'] as CalendarEventKind[]).map((kind) => (
+            <span class="cal-legend-item">
+              <span class="cal-legend-dot" style={`background: ${KIND_COLORS[kind]}`}></span>
+              {KIND_LABELS[kind]}
+            </span>
+          ))}
+        </div>
+
+        {/* Main content: grid or list view */}
+        <div class="cal-content">
+          <div class="cal-main">
+            {view === 'month' ? (
+              <CalendarGrid year={year} month={month} events={events} today={todayStr} />
+            ) : (
+              <EventList events={events} title={`Eventos — ${monthLabel}`} />
+            )}
+          </div>
+
+          {/* Sidebar: milestones */}
+          <aside class="cal-sidebar">
+            <MilestonePanel milestones={milestones} projects={allProjects} canManage={canManage} />
+          </aside>
+        </div>
+      </>
+    )}
+  </div>
+</AppLayout>
+
+<script>
+  // ── Milestone form toggle ─────────────────────────────
+  const toggleBtn = document.getElementById('ms-toggle-form');
+  const form = document.getElementById('ms-create-form') as HTMLFormElement | null;
+  const cancelBtn = document.getElementById('ms-cancel-form');
+  const formError = document.getElementById('ms-form-error');
+
+  toggleBtn?.addEventListener('click', () => {
+    form?.classList.toggle('ms-form--hidden');
+  });
+
+  cancelBtn?.addEventListener('click', () => {
+    form?.classList.add('ms-form--hidden');
+  });
+
+  // ── Milestone create ──────────────────────────────────
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (formError) { formError.hidden = true; formError.textContent = ''; }
+
+    const fd = new FormData(form);
+    const body = {
+      action: 'create',
+      project_id: fd.get('project_id'),
+      title: fd.get('title'),
+      due_date: fd.get('due_date') || null,
+    };
+
+    try {
+      const res = await fetch('/api/calendar/milestones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Error al crear hito');
+      }
+      window.location.reload();
+    } catch (err) {
+      if (formError) {
+        formError.hidden = false;
+        formError.textContent = err instanceof Error ? err.message : 'Error desconocido';
+      }
+    }
+  });
+
+  // ── Milestone status change ───────────────────────────
+  document.querySelectorAll<HTMLSelectElement>('.ms-status-select').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      const id = sel.dataset.milestoneId;
+      if (!id) return;
+
+      try {
+        const res = await fetch('/api/calendar/milestones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update', id, status: sel.value }),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Error al actualizar');
+        }
+        window.location.reload();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Error');
+      }
+    });
+  });
+
+  // ── Milestone delete ──────────────────────────────────
+  document.querySelectorAll<HTMLButtonElement>('.ms-btn-delete').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.milestoneId;
+      if (!id) return;
+      if (!confirm('¿Eliminar este hito?')) return;
+
+      try {
+        const res = await fetch('/api/calendar/milestones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', id }),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Error al eliminar');
+        }
+        window.location.reload();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Error');
+      }
+    });
+  });
+
+  // ── Day cell click → list view filtered ───────────────
+  document.querySelectorAll<HTMLDivElement>('.cal-cell--has-events').forEach((cell) => {
+    cell.addEventListener('click', () => {
+      const date = cell.dataset.date;
+      if (!date) return;
+      // Scroll to event list or switch to list view
+      const params = new URLSearchParams(window.location.search);
+      params.set('view', 'list');
+      window.location.search = params.toString();
+    });
+  });
+</script>
+
+<style>
+  .cal-wrapper {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+
+  /* Breadcrumb */
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    margin-bottom: 1.5rem;
+  }
+
+  .breadcrumb a {
+    color: var(--color-primary);
+    text-decoration: none;
+  }
+
+  .breadcrumb a:hover {
+    text-decoration: underline;
+  }
+
+  .sep {
+    color: var(--color-border);
+  }
+
+  /* Error banner */
+  .error-banner {
+    background: color-mix(in srgb, var(--color-danger, #ef4444) 8%, transparent);
+    border: 1px solid var(--color-danger, #ef4444);
+    border-radius: var(--radius-lg, 0.75rem);
+    padding: 1.5rem;
+    text-align: center;
+  }
+
+  .error-title {
+    font-weight: 600;
+    color: var(--color-danger, #ef4444);
+    margin: 0 0 0.5rem;
+  }
+
+  .error-detail {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    margin: 0 0 1rem;
+  }
+
+  .error-retry {
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  /* Header */
+  .cal-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .cal-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--color-text);
+  }
+
+  .cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  .cal-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-md, 0.375rem);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+
+  .cal-nav-btn:hover {
+    background: var(--color-primary);
+    color: white;
+    border-color: var(--color-primary);
+  }
+
+  .cal-month-label {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text);
+    min-width: 10rem;
+    text-align: center;
+    text-transform: capitalize;
+  }
+
+  .cal-today-btn {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-decoration: none;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md, 0.375rem);
+    transition: all 0.15s;
+  }
+
+  .cal-today-btn:hover {
+    background: var(--color-primary);
+    color: white;
+  }
+
+  .cal-view-toggle {
+    display: flex;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md, 0.375rem);
+    overflow: hidden;
+  }
+
+  .cal-view-opt {
+    padding: 0.375rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+    color: var(--color-text-muted);
+    background: var(--color-surface);
+    transition: all 0.15s;
+  }
+
+  .cal-view-opt:not(:last-child) {
+    border-right: 1px solid var(--color-border);
+  }
+
+  .cal-view-opt.active {
+    background: var(--color-primary);
+    color: white;
+  }
+
+  .cal-view-opt:hover:not(.active) {
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  }
+
+  /* Stats */
+  .cal-stats {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .cal-stat {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.8125rem;
+  }
+
+  .cal-stat-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .cal-stat-val {
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .cal-stat-label {
+    color: var(--color-text-muted);
+  }
+
+  /* Legend */
+  .cal-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+
+  .cal-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .cal-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Content layout */
+  .cal-content {
+    display: grid;
+    grid-template-columns: 1fr 20rem;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .cal-main {
+    min-width: 0;
+  }
+
+  @media (max-width: 900px) {
+    .cal-content {
+      grid-template-columns: 1fr;
+    }
+
+    .cal-header {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .cal-nav {
+      margin-left: 0;
+    }
+
+    .cal-stats {
+      flex-wrap: wrap;
+    }
+  }
+</style>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TaskFlowIA · Schema Visualizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0f0f0f; font-family: 'Courier New', monospace; overflow: hidden; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #111; }
+  ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useCallback } = React;
+
+const G = "#3ecf8e";
+const G_DIM = "#1a3d2e";
+const BG = "#0f0f0f";
+const CARD = "#1c1c1c";
+const BORDER = "#2a2a2a";
+const TEXT = "#ededed";
+const MUTED = "#6b6b6b";
+const FK_C = "#60a5fa";
+
+const TYPE_COLOR = {
+  uuid:"#f59e0b", bigint:"#a78bfa", integer:"#a78bfa", int8:"#a78bfa",
+  text:"#34d399", varchar:"#34d399", boolean:"#f472b6",
+  timestamptz:"#60a5fa", timestamp:"#60a5fa", date:"#60a5fa",
+  jsonb:"#fb923c", numeric:"#e879f9",
+};
+
+const TABLES = [
+  { id:"tenants", name:"tenants", x:500, y:40,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"name",t:"text"},{n:"plan",t:"text"},{n:"status",t:"text"},{n:"created_at",t:"timestamptz"}] },
+  { id:"users", name:"users", x:40, y:240,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"name",t:"text"},{n:"email",t:"text"},{n:"password_hash",t:"text"},{n:"status",t:"text"}] },
+  { id:"roles", name:"roles", x:950, y:240,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"name",t:"text"}] },
+  { id:"permissions", name:"permissions", x:1220, y:240,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"key",t:"text"},{n:"description",t:"text"}] },
+  { id:"user_roles", name:"user_roles", x:500, y:200,
+    cols:[{n:"user_id",t:"uuid",fk:"users"},{n:"role_id",t:"uuid",fk:"roles"},{n:"tenant_id",t:"uuid",fk:"tenants"}] },
+  { id:"role_permissions", name:"role_permissions", x:1100, y:420,
+    cols:[{n:"role_id",t:"uuid",fk:"roles"},{n:"permission_id",t:"uuid",fk:"permissions"},{n:"tenant_id",t:"uuid",fk:"tenants"}] },
+  { id:"projects", name:"projects", x:500, y:360,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"name",t:"text"},{n:"client_name",t:"text"},{n:"status",t:"text"},{n:"start_date",t:"date"},{n:"end_date_est",t:"date"},{n:"budget_hours",t:"numeric"}] },
+  { id:"project_members", name:"project_members", x:240, y:600,
+    cols:[{n:"project_id",t:"uuid",fk:"projects"},{n:"user_id",t:"uuid",fk:"users"},{n:"project_role",t:"text"}] },
+  { id:"milestones", name:"milestones", x:760, y:600,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"project_id",t:"uuid",fk:"projects"},{n:"title",t:"text"},{n:"due_date",t:"date"},{n:"status",t:"text"}] },
+  { id:"tasks", name:"tasks", x:500, y:740,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"project_id",t:"uuid",fk:"projects"},{n:"parent_task_id",t:"uuid",fk:"tasks"},{n:"title",t:"text"},{n:"status",t:"text"},{n:"priority",t:"text"},{n:"estimate_minutes",t:"integer"},{n:"due_date",t:"date"},{n:"assignee_id",t:"uuid",fk:"users"}] },
+  { id:"task_comments", name:"task_comments", x:120, y:1010,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"task_id",t:"uuid",fk:"tasks"},{n:"user_id",t:"uuid",fk:"users"},{n:"body",t:"text"}] },
+  { id:"time_entries", name:"time_entries", x:470, y:1080,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"task_id",t:"uuid",fk:"tasks"},{n:"user_id",t:"uuid",fk:"users"},{n:"date",t:"date"},{n:"minutes",t:"integer"},{n:"source",t:"text"},{n:"note",t:"text"}] },
+  { id:"timers", name:"timers", x:750, y:1080,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"task_id",t:"uuid",fk:"tasks"},{n:"user_id",t:"uuid",fk:"users"},{n:"started_at",t:"timestamptz"},{n:"stopped_at",t:"timestamptz"}] },
+  { id:"notifications", name:"notifications", x:40, y:600,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"user_id",t:"uuid",fk:"users"},{n:"type",t:"text"},{n:"payload_json",t:"jsonb"},{n:"read_at",t:"timestamptz"}] },
+  { id:"integrations", name:"integrations", x:1010, y:600,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"provider",t:"text"},{n:"config_json",t:"jsonb"},{n:"status",t:"text"}] },
+  { id:"repos", name:"repos", x:1010, y:820,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"project_id",t:"uuid",fk:"projects"},{n:"provider",t:"text"},{n:"external_id",t:"text"},{n:"name",t:"text"},{n:"url",t:"text"}] },
+  { id:"repo_events", name:"repo_events", x:1010, y:1060,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"repo_id",t:"uuid",fk:"repos"},{n:"event_type",t:"text"},{n:"external_id",t:"text"},{n:"payload_json",t:"jsonb"},{n:"received_at",t:"timestamptz"}] },
+  { id:"invoices", name:"invoices", x:500, y:1340,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"project_id",t:"uuid",fk:"projects"},{n:"customer",t:"text"},{n:"period_start",t:"date"},{n:"period_end",t:"date"},{n:"total_amount",t:"numeric"},{n:"pdf_path",t:"text"}] },
+  { id:"invoice_lines", name:"invoice_lines", x:780, y:1340,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"invoice_id",t:"uuid",fk:"invoices"},{n:"task_id",t:"uuid",fk:"tasks"},{n:"minutes",t:"integer"},{n:"rate",t:"numeric"},{n:"amount",t:"numeric"}] },
+  { id:"audit_logs", name:"audit_logs", x:120, y:1310,
+    cols:[{n:"id",t:"uuid",pk:true},{n:"tenant_id",t:"uuid",fk:"tenants"},{n:"user_id",t:"uuid",fk:"users"},{n:"action",t:"text"},{n:"entity_type",t:"text"},{n:"entity_id",t:"uuid"},{n:"meta_json",t:"jsonb"}] },
+];
+
+const TW = 240, HEADER_H = 38, ROW_H = 26;
+const tH = t => HEADER_H + t.cols.length * ROW_H + 6;
+const tCx = t => t.x + TW/2;
+const tCy = t => t.y + tH(t)/2;
+
+function getEdges() {
+  const edges = [];
+  TABLES.forEach(t => {
+    t.cols.forEach((col, ci) => {
+      if (!col.fk) return;
+      const target = TABLES.find(x => x.id === col.fk);
+      if (!target) return;
+      const fromX = t.x + TW/2;
+      const fromY = t.y + HEADER_H + ci * ROW_H + ROW_H/2;
+      edges.push({ fromId:t.id, toId:col.fk, fromX, fromY, toX:tCx(target), toY:tCy(target) });
+    });
+  });
+  return edges;
+}
+
+function App() {
+  const [sel, setSel] = useState(null);
+  const [pan, setPan] = useState({x:0, y:0});
+  const [zoom, setZoom] = useState(0.75);
+  const [dragging, setDragging] = useState(false);
+  const lastPan = useRef(null);
+  const svgRef = useRef(null);
+
+  const edges = getEdges();
+  const related = sel ? new Set([sel, ...edges.filter(e=>e.fromId===sel||e.toId===sel).flatMap(e=>[e.fromId,e.toId])]) : null;
+
+  const onMouseDown = useCallback(e => {
+    if (e.target === svgRef.current || e.target.tagName === 'rect' && e.target.getAttribute('data-bg')) {
+      lastPan.current = {x: e.clientX - pan.x, y: e.clientY - pan.y};
+      setDragging(true);
+    }
+  }, [pan]);
+
+  const onMouseMove = useCallback(e => {
+    if (!dragging || !lastPan.current) return;
+    setPan({x: e.clientX - lastPan.current.x, y: e.clientY - lastPan.current.y});
+  }, [dragging]);
+
+  const onMouseUp = useCallback(() => { setDragging(false); lastPan.current = null; }, []);
+
+  const onWheel = useCallback(e => {
+    e.preventDefault();
+    setZoom(z => Math.min(2, Math.max(0.3, z - e.deltaY * 0.001)));
+  }, []);
+
+  const totalW = 1500, totalH = 1620;
+
+  return (
+    <div style={{width:'100vw', height:'100vh', background:BG, display:'flex', flexDirection:'column'}}>
+      {/* Top bar */}
+      <div style={{height:48, background:'#111', borderBottom:'1px solid #1f1f1f', display:'flex', alignItems:'center', padding:'0 16px', gap:10, flexShrink:0, zIndex:10}}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M11.9 1.036c-.015-.986-1.26-1.41-1.874-.637L.764 12.05C.111 12.876.917 14 1.988 14h9.026l-.114 8.927c.015.986 1.26 1.41 1.874.637l9.262-11.653c.653-.826-.153-1.948-1.224-1.948h-9.026l.114-8.927z" fill={G}/>
+        </svg>
+        <span style={{fontSize:13, color:TEXT, fontWeight:600}}>TaskFlowIA</span>
+        <span style={{color:'#333'}}>/</span>
+        <span style={{fontSize:12, color:MUTED}}>Table Editor</span>
+        <span style={{color:'#333'}}>/</span>
+        <span style={{fontSize:12, color:MUTED}}>Schema Visualizer</span>
+        <div style={{marginLeft:'auto', display:'flex', gap:8, alignItems:'center'}}>
+          {sel && <span onClick={()=>setSel(null)} style={{fontSize:11,color:G,background:G_DIM,padding:'2px 10px',borderRadius:4,border:`1px solid ${G}44`,cursor:'pointer'}}>{sel} ✕</span>}
+          <span style={{fontSize:10,color:MUTED,background:'#1a1a1a',padding:'3px 10px',borderRadius:4,border:'1px solid #2a2a2a'}}>{TABLES.length} tables · {edges.length} relations</span>
+          <button onClick={()=>setZoom(z=>Math.min(2,z+0.1))} style={{background:'#1a1a1a',border:'1px solid #2a2a2a',color:TEXT,borderRadius:4,padding:'2px 8px',cursor:'pointer',fontSize:13}}>+</button>
+          <span style={{fontSize:11,color:MUTED,minWidth:38,textAlign:'center'}}>{Math.round(zoom*100)}%</span>
+          <button onClick={()=>setZoom(z=>Math.max(0.3,z-0.1))} style={{background:'#1a1a1a',border:'1px solid #2a2a2a',color:TEXT,borderRadius:4,padding:'2px 8px',cursor:'pointer',fontSize:13}}>−</button>
+          <button onClick={()=>{setZoom(0.75);setPan({x:0,y:0});}} style={{background:'#1a1a1a',border:'1px solid #2a2a2a',color:MUTED,borderRadius:4,padding:'2px 8px',cursor:'pointer',fontSize:11}}>Reset</button>
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div style={{height:32,background:'#0d0d0d',borderBottom:'1px solid #1a1a1a',display:'flex',alignItems:'center',padding:'0 16px',gap:18,flexShrink:0}}>
+        {[['⚿','#f59e0b','Primary Key'],['◈',FK_C,'Foreign Key'],['●','#3a3a3a','Column']].map(([ic,cl,lb])=>(
+          <span key={lb} style={{display:'flex',alignItems:'center',gap:5,fontSize:11,color:MUTED}}>
+            <span style={{color:cl,fontSize:14}}>{ic}</span>{lb}
+          </span>
+        ))}
+        <span style={{display:'flex',alignItems:'center',gap:6,fontSize:11,color:MUTED}}>
+          <svg width="22" height="8"><path d="M1 4 C6 4,16 4,21 4" stroke={G} strokeWidth="1.2" strokeDasharray="3 2" fill="none"/><circle cx="20" cy="4" r="2.5" fill={G}/></svg>
+          Relation
+        </span>
+        <span style={{marginLeft:'auto',fontSize:10,color:'#2d2d2d'}}>Scroll to zoom · Drag to pan · Click table to highlight</span>
+      </div>
+
+      {/* Canvas */}
+      <div style={{flex:1, overflow:'hidden', position:'relative', cursor: dragging?'grabbing':'grab'}}
+        onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
+        onWheel={onWheel}>
+        <svg ref={svgRef} width="100%" height="100%" style={{display:'block'}}
+          onClick={e=>{ if(e.target===svgRef.current||e.target.getAttribute('data-bg'))setSel(null); }}>
+          <defs>
+            <pattern id="dot" width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="0.5" cy="0.5" r="0.6" fill="#1a1a1a"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#dot)" data-bg="1"/>
+          <g transform={`translate(${pan.x},${pan.y}) scale(${zoom})`}>
+            {/* Edges */}
+            {edges.map((e,i)=>{
+              const active = sel&&(e.fromId===sel||e.toId===sel);
+              const dim = sel&&!active;
+              const mx = e.fromX + (e.toX-e.fromX)*0.5;
+              const d = `M${e.fromX},${e.fromY} C${mx},${e.fromY} ${mx},${e.toY} ${e.toX},${e.toY}`;
+              return (
+                <g key={i} opacity={dim?0.04:active?1:0.3}>
+                  <path d={d} fill="none" stroke={G} strokeWidth={active?2:1} strokeDasharray={active?"none":"4 3"}/>
+                  <circle cx={e.toX} cy={e.toY} r={active?4:3} fill={G}/>
+                  <circle cx={e.fromX} cy={e.fromY} r={active?3:2} fill="none" stroke={G} strokeWidth={1.2}/>
+                </g>
+              );
+            })}
+
+            {/* Tables */}
+            {TABLES.map(t=>{
+              const h = tH(t);
+              const isSelected = sel===t.id;
+              const isRelated = !!(related&&related.has(t.id)&&!isSelected);
+              const isDim = !!(sel&&!related?.has(t.id));
+              return (
+                <g key={t.id} transform={`translate(${t.x},${t.y})`}
+                  style={{cursor:'pointer'}} onClick={e=>{e.stopPropagation();setSel(s=>s===t.id?null:t.id);}}>
+                  {/* Shadow */}
+                  <rect x={2} y={4} width={TW} height={h} rx={6} fill="rgba(0,0,0,0.7)"/>
+                  {/* Body */}
+                  <rect x={0} y={0} width={TW} height={h} rx={6} fill={CARD}
+                    stroke={isSelected?G:isRelated?G+'88':BORDER} strokeWidth={isSelected?1.5:1}
+                    opacity={isDim?0.2:1}
+                    style={{filter:isSelected?`drop-shadow(0 0 8px ${G}66)`:'none'}}/>
+                  {/* Header */}
+                  <rect x={0} y={0} width={TW} height={HEADER_H} rx={6} fill={isSelected?'#162d22':'#181818'}/>
+                  <rect x={0} y={HEADER_H-6} width={TW} height={6} fill={isSelected?'#162d22':'#181818'}/>
+                  <rect x={0} y={HEADER_H-1} width={TW} height={1} fill="#222"/>
+                  {/* Table icon */}
+                  <rect x={10} y={11} width={14} height={14} rx={2} fill="none" stroke={G} strokeWidth={1.2}/>
+                  <line x1={10} y1={15} x2={24} y2={15} stroke={G} strokeWidth={1.2}/>
+                  <line x1={15} y1={11} x2={15} y2={25} stroke={G} strokeWidth={1.2}/>
+                  {/* Name */}
+                  <text x={30} y={24} fontSize={12} fontWeight="600" fill={isDim?'#444':TEXT} fontFamily="'Courier New',monospace">{t.name}</text>
+                  {/* Badge */}
+                  <rect x={TW-42} y={11} width={32} height={14} rx={3} fill="#222"/>
+                  <text x={TW-26} y={22} fontSize={9} fill={MUTED} textAnchor="middle" fontFamily="monospace">{t.cols.length} col</text>
+
+                  {/* Columns */}
+                  {t.cols.map((col,i)=>{
+                    const cy = HEADER_H + i*ROW_H;
+                    const tc = TYPE_COLOR[col.t]||'#9b9b9b';
+                    const nc = isDim?'#333':col.pk?'#f59e0b':col.fk?FK_C:TEXT;
+                    return (
+                      <g key={col.n}>
+                        {i>0&&<line x1={0} y1={cy} x2={TW} y2={cy} stroke="#1f1f1f" strokeWidth={0.5}/>}
+                        {col.pk&&<text x={9} y={cy+18} fontSize={11} fill={isDim?'#333':'#f59e0b'} fontFamily="monospace">⚿</text>}
+                        {col.fk&&!col.pk&&<text x={10} y={cy+17} fontSize={10} fill={isDim?'#333':FK_C} fontFamily="monospace">◈</text>}
+                        {!col.pk&&!col.fk&&<circle cx={13} cy={cy+13} r={2.5} fill={isDim?'#222':'#3a3a3a'}/>}
+                        <text x={26} y={cy+17} fontSize={11} fill={nc} fontFamily="'Courier New',monospace" fontWeight={col.pk?'600':'400'}>{col.n}</text>
+                        <text x={TW-8} y={cy+17} fontSize={9} fill={isDim?'#333':tc} textAnchor="end" fontFamily="monospace" fontStyle="italic">{col.t}</text>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

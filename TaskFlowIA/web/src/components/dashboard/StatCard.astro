@@ -1,0 +1,86 @@
+---
+/**
+ * StatCard — Metric card for the dashboard grid.
+ */
+interface Props {
+  label: string;
+  value: string | number;
+  icon?: string;
+  href?: string;
+  class?: string;
+}
+
+const { label, value, icon, href, class: className } = Astro.props;
+const Tag = href ? 'a' : 'div';
+---
+
+<Tag href={href} class:list={['stat-card', { 'stat-card--link': href }, className]}>
+  {icon && (
+    <div class="stat-icon" aria-hidden="true">
+      <Fragment set:html={icon} />
+    </div>
+  )}
+  <div class="stat-body">
+    <span class="stat-value">{value}</span>
+    <span class="stat-label">{label}</span>
+  </div>
+</Tag>
+
+<style>
+  .stat-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.25rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .stat-card--link:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-primary) 15%, transparent);
+  }
+
+  .stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    color: var(--color-primary);
+    flex-shrink: 0;
+  }
+
+  .stat-icon :global(svg) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .stat-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-text);
+  }
+
+  .stat-label {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>

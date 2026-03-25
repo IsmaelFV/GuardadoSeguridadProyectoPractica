@@ -1,0 +1,573 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import { createServerSupabase } from '@lib/supabase/server';
+import { getUser } from '@lib/supabase/helpers';
+import { getProject } from '@lib/repositories/projectRepository';
+import { getMembersWithUsers } from '@lib/repositories/projectMembersRepository';
+import { listByProject, VALID_STATUSES, VALID_PRIORITIES } from '@lib/repositories/taskRepository';
+import type { Project, TaskStatus, TaskPriority } from '@lib/supabase/types';
+import type { TaskWithMeta } from '@lib/repositories/taskRepository';
+import type { MemberWithUser } from '@lib/repositories/projectMembersRepository';
+import { canCreateTasks, type TenantRole } from '@lib/auth/permissions';
+
+// ── Auth ──────────────────────────────────────────────────
+const { supabase } = createServerSupabase(Astro.request);
+const user = await getUser(supabase);
+if (!user) return Astro.redirect('/auth/login');
+const role = (user.role ?? 'miembro') as TenantRole;
+const showCreateTask = canCreateTasks(role);
+
+// ── Load project ──────────────────────────────────────────
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/app/projects');
+
+let project: Project | null = null;
+let tasks: TaskWithMeta[] = [];
+let members: MemberWithUser[] = [];
+let fetchError: string | null = null;
+
+// ── Query params ──────────────────────────────────────────
+const url = new URL(Astro.request.url);
+const statusParam = url.searchParams.get('status') ?? '';
+const priorityParam = url.searchParams.get('priority') ?? '';
+const search = url.searchParams.get('q')?.trim() ?? '';
+
+const filters: { status?: TaskStatus; priority?: TaskPriority; search?: string } = {};
+if (VALID_STATUSES.includes(statusParam as TaskStatus)) filters.status = statusParam as TaskStatus;
+if (VALID_PRIORITIES.includes(priorityParam as TaskPriority)) filters.priority = priorityParam as TaskPriority;
+if (search) filters.search = search;
+
+try {
+  project = await getProject(supabase, user.tenant_id, id);
+  if (project) {
+    [tasks, members] = await Promise.all([
+      listByProject(supabase, user.tenant_id, id, filters),
+      getMembersWithUsers(supabase, user.tenant_id, id),
+    ]);
+  }
+} catch (err) {
+  fetchError = err instanceof Error ? err.message : 'Error al cargar el proyecto.';
+}
+
+if (!project && !fetchError) {
+  return Astro.redirect('/app/projects');
+}
+
+// ── Helpers ───────────────────────────────────────────────
+const statusLabels: Record<string, string> = {
+  todo: 'Pendiente',
+  in_progress: 'En progreso',
+  done: 'Hecha',
+  blocked: 'Bloqueada',
+  cancelled: 'Cancelada',
+};
+const _statusColors: Record<string, string> = {
+  todo: '#94a3b8',
+  in_progress: '#3b82f6',
+  done: '#22c55e',
+  blocked: '#ef4444',
+  cancelled: '#6b7280',
+}; void _statusColors;
+const priorityLabels: Record<string, string> = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+  urgent: 'Urgente',
+};
+const priorityColors: Record<string, string> = {
+  low: '#94a3b8',
+  medium: '#3b82f6',
+  high: '#f59e0b',
+  urgent: '#ef4444',
+};
+
+function formatDate(d: string | null): string {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+}
+
+function _buildUrl(params: Record<string, string>): string {
+  const sp = new URLSearchParams();
+  const merged = { status: statusParam, priority: priorityParam, q: search, ...params };
+  for (const [k, v] of Object.entries(merged)) {
+    if (v) sp.set(k, v);
+  }
+  return `/app/projects/${id}/tasks?${sp.toString()}`;
+} void _buildUrl;
+---
+
+<AppLayout title={project ? `Tareas: ${project.name}` : 'Proyecto no encontrado'} userName={user.name} userRole={user.role} userEmail={user.email}>
+  <div class="page-wrapper">
+    <nav class="breadcrumb" aria-label="Navegación">
+      <a href="/app/projects">← Proyectos</a>
+    </nav>
+
+    {fetchError ? (
+      <div class="error-banner" role="alert">
+        <p>{fetchError}</p>
+        <a href="/app/projects">Volver</a>
+      </div>
+    ) : project ? (
+      <>
+        <div class="detail-header">
+          <h1 class="page-title">{project.name}</h1>
+        </div>
+
+        {/* ── Tabs ───────────────────────────────────────── */}
+        <nav class="detail-tabs" aria-label="Secciones del proyecto">
+          <a href={`/app/projects/${project.id}`} class="tab">Detalle</a>
+          <a href={`/app/projects/${project.id}/tasks`} class="tab active">Tareas</a>
+          <a href={`/app/projects/${project.id}/members`} class="tab">Miembros</a>
+          <a href={`/app/projects/${project.id}/edit`} class="tab">Editar</a>
+        </nav>
+
+        {/* ── Filters ────────────────────────────────────── */}
+        <form class="filters-bar" method="get" action={`/app/projects/${id}/tasks`}>
+          <input
+            type="search"
+            name="q"
+            value={search}
+            placeholder="Buscar tarea…"
+            class="search-input"
+          />
+          <select name="status" class="filter-select">
+            <option value="">Estado</option>
+            {VALID_STATUSES.map((s) => (
+              <option value={s} selected={filters.status === s}>{statusLabels[s]}</option>
+            ))}
+          </select>
+          <select name="priority" class="filter-select">
+            <option value="">Prioridad</option>
+            {VALID_PRIORITIES.map((p) => (
+              <option value={p} selected={filters.priority === p}>{priorityLabels[p]}</option>
+            ))}
+          </select>
+          <button type="submit" class="btn-filter">Filtrar</button>
+          {(filters.status || filters.priority || search) && (
+            <a href={`/app/projects/${id}/tasks`} class="clear-link">Limpiar</a>
+          )}
+        </form>
+
+        {/* ── Create task form ───────────────────────────── */}
+        {showCreateTask && (
+        <section class="section">
+          <h2 class="section-title">Nueva tarea</h2>
+          <div id="create-error" class="form-error" role="alert" hidden></div>
+          <div id="create-success" class="form-success" role="status" hidden></div>
+          <form id="create-task-form" class="create-form" novalidate>
+            <input type="hidden" id="project-id" value={project.id} />
+            <div class="create-row">
+              <input
+                type="text"
+                id="task-title"
+                placeholder="Título de la tarea…"
+                required
+                maxlength="500"
+                class="search-input"
+              />
+              <select id="task-priority" class="filter-select">
+                {VALID_PRIORITIES.map((p) => (
+                  <option value={p} selected={p === 'medium'}>{priorityLabels[p]}</option>
+                ))}
+              </select>
+              <select id="task-assignee" class="filter-select">
+                <option value="">Sin asignar</option>
+                {members.map((m) => (
+                  <option value={m.user_id}>{m.user_name}</option>
+                ))}
+              </select>
+              <button type="submit" id="btn-create" class="btn-primary">Crear</button>
+            </div>
+          </form>
+        </section>
+        )}
+
+        {/* ── Task list ──────────────────────────────────── */}
+        <section class="section">
+          <h2 class="section-title">Tareas ({tasks.length})</h2>
+
+          {tasks.length === 0 ? (
+            <p class="empty-hint">
+              {search || filters.status || filters.priority
+                ? 'No se encontraron tareas con los filtros seleccionados.'
+                : 'No hay tareas en este proyecto.'}
+            </p>
+          ) : (
+            <div class="task-table-wrap">
+              <table class="task-table">
+                <thead>
+                  <tr>
+                    <th>Tarea</th>
+                    <th>Estado</th>
+                    <th>Prioridad</th>
+                    <th>Asignado</th>
+                    <th>Vence</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.map((t) => (
+                    <tr data-task-id={t.id}>
+                      <td class="cell-title">{t.title}</td>
+                      <td>
+                        <select class="status-select inline-select" data-task-id={t.id} data-field="status" disabled={!showCreateTask}>
+                          {VALID_STATUSES.map((s) => (
+                            <option value={s} selected={t.status === s}>{statusLabels[s]}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <span class="badge" style={`--badge-color:${priorityColors[t.priority]}`}>
+                          {priorityLabels[t.priority]}
+                        </span>
+                      </td>
+                      <td class="cell-assignee">
+                        <select class="assign-select inline-select" data-task-id={t.id} data-field="assign" disabled={!showCreateTask}>
+                          <option value="">—</option>
+                          {members.map((m) => (
+                            <option value={m.user_id} selected={t.assignee_id === m.user_id}>{m.user_name}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td class="cell-date">{formatDate(t.due_date)}</td>
+                      <td>
+                        <a href={`/app/tasks`} class="action-link">Ver global</a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </>
+    ) : null}
+  </div>
+</AppLayout>
+
+<script>
+  const projectId = (document.getElementById('project-id') as HTMLInputElement | null)?.value;
+
+  // ── Create task ────────────────────────────────────────
+  const createForm = document.getElementById('create-task-form') as HTMLFormElement | null;
+  if (createForm && projectId) {
+    const errDiv = document.getElementById('create-error') as HTMLDivElement;
+    const okDiv = document.getElementById('create-success') as HTMLDivElement;
+    const btnCreate = document.getElementById('btn-create') as HTMLButtonElement;
+
+    createForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errDiv.hidden = true;
+      okDiv.hidden = true;
+
+      const title = (document.getElementById('task-title') as HTMLInputElement).value.trim();
+      if (!title) {
+        errDiv.textContent = 'El título es obligatorio.';
+        errDiv.hidden = false;
+        return;
+      }
+
+      const priority = (document.getElementById('task-priority') as HTMLSelectElement).value;
+      const assignee = (document.getElementById('task-assignee') as HTMLSelectElement).value || null;
+
+      btnCreate.disabled = true;
+      btnCreate.textContent = 'Creando…';
+
+      try {
+        const res = await fetch('/api/tasks/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_id: projectId, title, priority, assignee_id: assignee }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error al crear tarea');
+
+        okDiv.textContent = 'Tarea creada correctamente.';
+        okDiv.hidden = false;
+        setTimeout(() => location.reload(), 600);
+      } catch (err) {
+        errDiv.textContent = err instanceof Error ? err.message : 'Error inesperado';
+        errDiv.hidden = false;
+      } finally {
+        btnCreate.disabled = false;
+        btnCreate.textContent = 'Crear';
+      }
+    });
+  }
+
+  // ── Inline status change ───────────────────────────────
+  document.querySelectorAll<HTMLSelectElement>('.status-select').forEach((sel) => {
+    const prev = sel.value;
+    sel.addEventListener('change', async () => {
+      const taskId = sel.dataset.taskId!;
+      try {
+        const res = await fetch('/api/tasks/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: taskId, status: sel.value }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error);
+      } catch {
+        sel.value = prev;
+        alert('No se pudo cambiar el estado.');
+      }
+    });
+  });
+
+  // ── Inline assign ──────────────────────────────────────
+  document.querySelectorAll<HTMLSelectElement>('.assign-select').forEach((sel) => {
+    const prev = sel.value;
+    sel.addEventListener('change', async () => {
+      const taskId = sel.dataset.taskId!;
+      try {
+        const res = await fetch('/api/tasks/assign', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: taskId, assignee_id: sel.value || null }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error);
+      } catch {
+        sel.value = prev;
+        alert('No se pudo reasignar la tarea.');
+      }
+    });
+  });
+</script>
+
+<style>
+  .page-wrapper {
+    max-width: 75rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+  }
+  .breadcrumb { margin-bottom: 1rem; }
+  .breadcrumb a {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+  .breadcrumb a:hover { color: var(--color-primary); }
+
+  .detail-header { margin-bottom: 1rem; }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  /* ── Tabs ───────────────────────────────────────────── */
+  .detail-tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 1.5rem;
+  }
+  .tab {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--color-text); }
+  .tab.active {
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+  }
+
+  /* ── Filters ────────────────────────────────────────── */
+  .filters-bar {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+    align-items: center;
+  }
+  .search-input {
+    flex: 1 1 14rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  }
+  .filter-select {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+  .filter-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+  .btn-filter {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .btn-filter:hover { border-color: var(--color-primary); }
+  .clear-link {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+  .clear-link:hover { color: var(--color-primary); }
+
+  /* ── Section ────────────────────────────────────────── */
+  .section { margin-bottom: 2rem; }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+  }
+
+  /* ── Create form ────────────────────────────────────── */
+  .create-form { margin-bottom: 1rem; }
+  .create-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  /* ── Table ──────────────────────────────────────────── */
+  .task-table-wrap { overflow-x: auto; }
+  .task-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .task-table th {
+    text-align: left;
+    padding: 0.625rem 0.75rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    color: var(--color-text-muted);
+    border-bottom: 2px solid var(--color-border);
+    white-space: nowrap;
+  }
+  .task-table td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: middle;
+  }
+  .task-table tbody tr:hover {
+    background: color-mix(in srgb, var(--color-primary) 4%, transparent);
+  }
+  .cell-title {
+    font-weight: 500;
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cell-assignee { white-space: nowrap; }
+  .cell-date {
+    white-space: nowrap;
+    color: var(--color-text-muted);
+  }
+  .badge {
+    display: inline-flex;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--badge-color) 12%, transparent);
+    color: var(--badge-color);
+    white-space: nowrap;
+  }
+  .inline-select {
+    padding: 0.125rem 0.375rem;
+    font-size: 0.8125rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .inline-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+  .action-link {
+    font-size: 0.8125rem;
+    color: var(--color-primary);
+    text-decoration: none;
+  }
+  .action-link:hover { text-decoration: underline; }
+
+  /* ── Buttons ────────────────────────────────────────── */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--color-primary);
+    border: none;
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--color-primary-dark); }
+
+  /* ── Shared ─────────────────────────────────────────── */
+  .empty-hint {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+  .form-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1rem;
+    color: #991b1b;
+    font-size: 0.875rem;
+    margin-bottom: 0.75rem;
+  }
+  .form-success {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1rem;
+    color: #166534;
+    font-size: 0.875rem;
+    margin-bottom: 0.75rem;
+  }
+  .error-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    color: #991b1b;
+  }
+  .error-banner a {
+    font-weight: 600;
+    color: var(--color-primary);
+    margin-left: 0.5rem;
+  }
+</style>

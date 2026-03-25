@@ -1,0 +1,363 @@
+---
+/**
+ * MilestonePanel — Side panel for listing and managing milestones.
+ * Shows a list with create form for admin/jefe users.
+ */
+import type { Milestone } from '@lib/supabase/types';
+import {
+  MILESTONE_STATUS_LABELS,
+  MILESTONE_STATUS_COLORS,
+} from '@lib/repositories/calendarRepository';
+
+interface MilestoneWithProject extends Milestone {
+  project_name: string;
+}
+
+interface Props {
+  milestones: MilestoneWithProject[];
+  projects: { id: string; name: string }[];
+  canManage: boolean;
+}
+
+const { milestones, projects, canManage } = Astro.props;
+
+function formatDate(dateStr: string | null): string {
+  if (!dateStr) return 'Sin fecha';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+---
+
+<div class="ms-panel">
+  <div class="ms-panel-header">
+    <h2 class="ms-panel-title">Hitos</h2>
+    {canManage && (
+      <button class="ms-btn-add" id="ms-toggle-form" type="button">
+        + Nuevo hito
+      </button>
+    )}
+  </div>
+
+  {/* Create form (hidden by default) */}
+  {canManage && (
+    <form id="ms-create-form" class="ms-form ms-form--hidden">
+      <div class="ms-form-field">
+        <label for="ms-project">Proyecto</label>
+        <select id="ms-project" name="project_id" required>
+          <option value="">Seleccionar...</option>
+          {projects.map((p) => (
+            <option value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </div>
+      <div class="ms-form-field">
+        <label for="ms-title">Título</label>
+        <input id="ms-title" name="title" type="text" required maxlength="200" placeholder="Nombre del hito" />
+      </div>
+      <div class="ms-form-field">
+        <label for="ms-due">Fecha límite</label>
+        <input id="ms-due" name="due_date" type="date" />
+      </div>
+      <div class="ms-form-actions">
+        <button type="submit" class="ms-btn ms-btn--primary">Crear</button>
+        <button type="button" class="ms-btn ms-btn--ghost" id="ms-cancel-form">Cancelar</button>
+      </div>
+      <div id="ms-form-error" class="ms-form-error" hidden></div>
+    </form>
+  )}
+
+  {milestones.length === 0 ? (
+    <div class="ms-empty">
+      <p>No hay hitos registrados.</p>
+    </div>
+  ) : (
+    <ul class="ms-list">
+      {milestones.map((m) => (
+        <li class="ms-item" data-id={m.id}>
+          <div class="ms-item-header">
+            <span
+              class="ms-status-dot"
+              style={`background-color: ${MILESTONE_STATUS_COLORS[m.status]}`}
+              title={MILESTONE_STATUS_LABELS[m.status]}
+            />
+            <a class="ms-item-title" href={`/app/projects/${m.project_id}`}>
+              {m.title}
+            </a>
+          </div>
+          <div class="ms-item-meta">
+            <span class="ms-item-project">{m.project_name}</span>
+            <span class="ms-item-date">{formatDate(m.due_date)}</span>
+            <span class={`ms-item-status ms-item-status--${m.status}`}>
+              {MILESTONE_STATUS_LABELS[m.status]}
+            </span>
+          </div>
+          {canManage && (
+            <div class="ms-item-actions">
+              <select class="ms-status-select" data-milestone-id={m.id}>
+                {(['pending', 'in_progress', 'done', 'cancelled'] as const).map((s) => (
+                  <option value={s} selected={s === m.status}>
+                    {MILESTONE_STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+              <button class="ms-btn-delete" data-milestone-id={m.id} type="button" title="Eliminar hito">
+                ✕
+              </button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  )}
+</div>
+
+<style>
+  .ms-panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg, 0.75rem);
+    padding: 1.25rem;
+  }
+
+  .ms-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .ms-panel-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin: 0;
+    color: var(--color-text);
+  }
+
+  .ms-btn-add {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    background: none;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md, 0.375rem);
+    padding: 0.375rem 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .ms-btn-add:hover {
+    background: var(--color-primary);
+    color: white;
+  }
+
+  /* Form */
+  .ms-form {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md, 0.375rem);
+    background: var(--color-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .ms-form--hidden {
+    display: none;
+  }
+
+  .ms-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .ms-form-field label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .ms-form-field input,
+  .ms-form-field select {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md, 0.375rem);
+    font-size: 0.875rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .ms-form-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .ms-btn {
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-md, 0.375rem);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+
+  .ms-btn--primary {
+    background: var(--color-primary);
+    color: white;
+  }
+
+  .ms-btn--primary:hover {
+    opacity: 0.9;
+  }
+
+  .ms-btn--ghost {
+    background: none;
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border);
+  }
+
+  .ms-btn--ghost:hover {
+    background: var(--color-surface);
+  }
+
+  .ms-form-error {
+    font-size: 0.8125rem;
+    color: var(--color-danger, #ef4444);
+    padding: 0.5rem;
+    border-radius: var(--radius-md, 0.375rem);
+    background: color-mix(in srgb, var(--color-danger, #ef4444) 10%, transparent);
+  }
+
+  /* List */
+  .ms-empty {
+    text-align: center;
+    padding: 1.5rem 1rem;
+    color: var(--color-text-muted);
+  }
+
+  .ms-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .ms-item {
+    padding: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md, 0.375rem);
+    transition: background-color 0.15s;
+  }
+
+  .ms-item:hover {
+    background: color-mix(in srgb, var(--color-primary) 3%, transparent);
+  }
+
+  .ms-item-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.375rem;
+  }
+
+  .ms-status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .ms-item-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .ms-item-title:hover {
+    color: var(--color-primary);
+  }
+
+  .ms-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+
+  .ms-item-project {
+    font-weight: 500;
+  }
+
+  .ms-item-status {
+    font-weight: 600;
+    padding: 0.0625rem 0.375rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    text-transform: capitalize;
+  }
+
+  .ms-item-status--pending {
+    background: color-mix(in srgb, var(--color-text-muted, #94a3b8) 15%, transparent);
+    color: var(--color-text-muted);
+  }
+
+  .ms-item-status--in_progress {
+    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+    color: var(--color-primary);
+  }
+
+  .ms-item-status--done {
+    background: color-mix(in srgb, var(--color-success, #22c55e) 15%, transparent);
+    color: var(--color-success, #22c55e);
+  }
+
+  .ms-item-status--cancelled {
+    background: color-mix(in srgb, var(--color-danger, #ef4444) 15%, transparent);
+    color: var(--color-danger, #ef4444);
+  }
+
+  .ms-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .ms-status-select {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md, 0.375rem);
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .ms-btn-delete {
+    width: 1.5rem;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md, 0.375rem);
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .ms-btn-delete:hover {
+    color: var(--color-danger, #ef4444);
+    border-color: var(--color-danger, #ef4444);
+    background: color-mix(in srgb, var(--color-danger, #ef4444) 8%, transparent);
+  }
+</style>
